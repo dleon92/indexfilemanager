@@ -671,7 +671,7 @@ class DownloadsFragment : Fragment(R.layout.fragment_list) {
 
 /**
  * Escolhe onde salvar: a pasta Download do Android ou uma pasta do Index (raiz e subpastas,
- * como no seletor de pastas do iVibes). Só pastas com permissão de escrita.
+ * como no seletor de pastas do Index Music). Só pastas com permissão de escrita.
  */
 object DestPicker {
     /**

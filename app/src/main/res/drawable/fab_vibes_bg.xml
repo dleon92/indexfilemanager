@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Botão flutuante do iVibes: círculo âmbar (o mesmo do ícone). -->
+<!-- Botão flutuante do Index Music: círculo âmbar (o mesmo do ícone). -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33000000">
     <item>
         <shape android:shape="oval">

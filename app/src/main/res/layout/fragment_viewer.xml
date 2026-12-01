@@ -58,6 +58,15 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/viewer_edit"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/viewer_edit"
+            android:src="@drawable/ic_edit"
+            android:tint="#FFFFFFFF" />
+
+        <ImageButton
             android:id="@+id/viewer_share"
             android:layout_width="48dp"
             android:layout_height="48dp"

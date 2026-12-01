@@ -558,6 +558,8 @@ class MainActivity : AppCompatActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && lockView?.visibility != View.VISIBLE) {
+            // Editor de fotos por cima do visualizador: ele primeiro.
+            app.index.files.ui.editor.PhotoEditorFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             // Visualizador aberto: ele tem a vez (setas trocam de foto) e nada vaza para trás.
             app.index.files.ui.viewer.ViewerFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             app.index.files.ui.doc.DocViewerFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
@@ -687,6 +689,7 @@ class MainActivity : AppCompatActivity() {
     fun closeVault() {
         Vault.lockAll()
         VaultIndex.dropAll()
+        app.index.files.ui.editor.PhotoEditorFragment.find(this)?.close()
         app.index.files.ui.viewer.ViewerFragment.find(this)?.close()
         app.index.files.ui.doc.DocViewerFragment.find(this)?.close()
         app.index.files.ui.video.VideoFragment.find(this)?.close()

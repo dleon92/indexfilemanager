@@ -87,6 +87,21 @@ class FsSource(ctx: Context) : FileSource {
 
     override fun openRead(item: FileItem): InputStream = FileInputStream(File(item.id))
 
+    override fun parentOf(item: FileItem): String? = File(item.id).parent
+
+    /** Arquivo comum: grava o temporário na mesma pasta e troca de uma vez (rename substitui). */
+    override fun overwrite(parent: String?, item: FileItem, mime: String, file: File): FileItem {
+        val dest = File(item.id)
+        val tmp = File(dest.parentFile, ".~" + dest.name + ".tmp")
+        try {
+            file.inputStream().use { i -> tmp.outputStream().use { o -> i.copyTo(o, 256 * 1024) } }
+            if (!tmp.renameTo(dest)) throw IOException("não foi possível substituir")
+        } finally {
+            tmp.delete()
+        }
+        return toItem(dest)
+    }
+
     override fun write(
         parent: String, name: String, mime: String, size: Long, input: InputStream,
         cancelled: () -> Boolean, onBytes: (Long) -> Unit,

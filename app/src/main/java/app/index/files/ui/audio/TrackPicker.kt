@@ -30,7 +30,7 @@ import app.index.files.data.music.MusicStore
 import java.text.Normalizer
 
 /**
- * Escolher várias músicas do iVibes de uma vez para uma playlist: busca (sem acento),
+ * Escolher várias músicas do Index Music de uma vez para uma playlist: busca (sem acento),
  * "marcar todas" das encontradas, toque marca uma, toque longo marca do último toque até ali.
  * As que já estão na playlist aparecem marcadas e apagadas.
  */

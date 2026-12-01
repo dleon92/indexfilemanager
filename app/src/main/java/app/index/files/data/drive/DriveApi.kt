@@ -286,6 +286,14 @@ object DriveApi {
         } finally {
             session.disconnect()
         }
+        return putSession(ctx, location, mime, size, input, cancelled, onBytes)
+    }
+
+    /** Transmite o conteúdo para uma sessão de envio retomável já aberta. */
+    private fun putSession(
+        ctx: Context, location: String, mime: String, size: Long,
+        input: InputStream, cancelled: () -> Boolean, onBytes: (Long) -> Unit,
+    ): FileItem {
         val c = URL(location).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "PUT"
@@ -316,6 +324,29 @@ object DriveApi {
         } finally {
             c.disconnect()
         }
+    }
+
+    /** Conteúdo novo para o arquivo [id] (PATCH retomável): o Drive guarda a versão anterior. */
+    fun updateContent(ctx: Context, id: String, mime: String, size: Long, input: InputStream, onBytes: (Long) -> Unit): FileItem {
+        val session = connect(
+            ctx,
+            "https://www.googleapis.com/upload/drive/v3/files/${enc(id)}?uploadType=resumable&supportsAllDrives=true&fields=$ITEM_FIELDS",
+            null,
+        ) { c ->
+            // HttpURLConnection não faz PATCH; as APIs do Google aceitam o override.
+            c.requestMethod = "POST"
+            c.setRequestProperty("X-HTTP-Method-Override", "PATCH")
+            c.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            c.setRequestProperty("X-Upload-Content-Type", mime)
+            c.setRequestProperty("X-Upload-Content-Length", size.toString())
+            writeBody(c, JSONObject())
+        }
+        val location = try {
+            session.getHeaderField("Location") ?: throw IOException("sessão de envio sem endereço")
+        } finally {
+            session.disconnect()
+        }
+        return putSession(ctx, location, mime, size, input, { false }, onBytes)
     }
 
     private fun item(json: String): FileItem =

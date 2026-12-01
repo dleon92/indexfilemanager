@@ -255,7 +255,7 @@ object DriveOffline {
         changed()
     }
 
-    /** Uma pasta pelo id e pelo caminho dentro da raiz (pastas de leitura do iVibes). */
+    /** Uma pasta pelo id e pelo caminho dentro da raiz (pastas de leitura do Index Music). */
     fun pinFolder(ctx: Context, rootId: Long, folderId: String, name: String, path: String) {
         AppDb.get(ctx).writableDatabase.insertWithOnConflict("drive_pins", null, ContentValues(7).apply {
             put("id", folderId)

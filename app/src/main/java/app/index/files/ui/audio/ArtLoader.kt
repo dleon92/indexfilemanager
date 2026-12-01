@@ -14,7 +14,7 @@ import java.util.Collections
 import java.util.concurrent.Executors
 
 /**
- * Imagens do iVibes (capas, fotos de artistas): reduzidas ao tamanho pedido, em cache na
+ * Imagens do Index Music (capas, fotos de artistas): reduzidas ao tamanho pedido, em cache na
  * memória e no disco (filesDir/art_thumbs), para abrir na hora, sem rede e sem reler o
  * arquivo de música. [resolve] roda fora da main thread e pode ir à rede (fonte pública).
  */

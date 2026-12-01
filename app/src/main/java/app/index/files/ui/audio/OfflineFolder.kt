@@ -8,7 +8,7 @@ import app.index.files.data.Roots
 import app.index.files.data.drive.DriveOffline
 import app.index.files.data.music.MusicFolder
 
-/** "Manter offline" nas pastas de leitura do iVibes que estão no Drive. */
+/** "Manter offline" nas pastas de leitura do Index Music que estão no Drive. */
 object OfflineFolder {
     const val NOT_DRIVE = 0
     const val ONLINE = 1

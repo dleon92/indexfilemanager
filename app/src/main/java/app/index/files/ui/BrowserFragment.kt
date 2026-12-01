@@ -727,7 +727,13 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             val photos = adapter.items.filter { it.inViewer }
             val start = photos.indexOfFirst { it.id == item.id }
             if (start >= 0) {
-                app.index.files.ui.viewer.ViewerFragment.open(requireActivity(), photos, start, { source }) onClose@{ last ->
+                val recent = root?.isRecent == true
+                val folder = ids.lastOrNull()
+                app.index.files.ui.viewer.ViewerFragment.open(
+                    requireActivity(), photos, start, { source },
+                    parentFor = { if (recent) it.parentId.ifEmpty { null } else folder },
+                    onChanged = { if (view != null) load(lm.onSaveInstanceState()) },
+                ) onClose@{ last ->
                     if (view == null) return@onClose
                     val p = adapter.items.indexOfFirst { it.id == last.id }
                     if (p >= 0 && (p < lm.findFirstCompletelyVisibleItemPosition() || p > lm.findLastCompletelyVisibleItemPosition())) {

@@ -76,6 +76,21 @@ interface FileSource {
         parent: String, name: String, mime: String, size: Long, input: InputStream,
         cancelled: () -> Boolean, onBytes: (Long) -> Unit,
     ): FileItem
+
+    /** Pasta de [item] quando a lista não sabe (ex.: Recentes). Pode acessar a rede. */
+    fun parentOf(item: FileItem): String? = null
+
+    /**
+     * Troca o conteúdo de [item] pelo de [file] (editor de fotos: "salvar por cima").
+     * Padrão: grava ao lado com nome temporário, apaga o original e renomeia; assim uma falha
+     * no envio não estraga o original. [parent] é a pasta do item (null = desconhecida).
+     */
+    fun overwrite(parent: String?, item: FileItem, mime: String, file: java.io.File): FileItem {
+        val dir = parent ?: throw NotEditable("pasta desconhecida")
+        val tmp = file.inputStream().use { write(dir, ".~" + item.name + ".tmp", mime, file.length(), it, { false }, {}) }
+        delete(dir, item)
+        return rename(dir, tmp, item.name)
+    }
 }
 
 /** O item não pode ser editado por aqui (ex.: atalho do Drive, que aponta para outra pasta). */

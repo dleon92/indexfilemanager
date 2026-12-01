@@ -165,6 +165,16 @@ open class DriveSource(ctx: Context) : FileSource {
         }
     }
 
+    override fun parentOf(item: FileItem): String? = DriveApi.parents(app, item.id).firstOrNull()
+
+    /** Drive: nova versão do mesmo arquivo (mesmo id, histórico de versões do Drive). */
+    override fun overwrite(parent: String?, item: FileItem, mime: String, file: File): FileItem =
+        Transfers.track(Transfers.UPLOAD, item.name, file.length()) { t ->
+            file.inputStream().use { input ->
+                DriveApi.updateContent(app, item.id, mime, file.length(), input) { t.set(it) }
+            }
+        }
+
     /** Arquivos baixados para abrir duram 24 h. */
     private fun trimOpenCache(dir: File) {
         val limit = System.currentTimeMillis() - 24 * 3600_000L

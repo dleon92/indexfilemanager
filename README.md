@@ -3,7 +3,7 @@
 Gerenciador de arquivos Android ultraleve, focado em fotos e vídeos (pastas locais e Google Drive).
 
 > Estado: **todas as fases concluídas** — fase 13 (Polimento e entrega) aprovada em 11/11/2026
-> com a v0.13.1; versão atual v0.30.0 (`dist/index-v0.30.0-fase13.apk`, iVibes: player de música com playlists, gêneros, capas e artistas de fontes públicas, segundo plano e tela de bloqueio; gerenciador de downloads com links, torrents e a atividade do próprio Index (miniaturas, offline, envios) com velocidade; Drive offline com pausa, retomada e pastas parcialmente offline; pasta de galeria no atalho do ícone; iCinema: girar a tela, sincronizar a legenda em tempo real, buscar legenda no OpenSubtitles e legenda ligada sozinha, quadro do vídeo como miniatura; configurações organizadas por módulo; tela de erro em vez de fechar; Android 10 ou anterior sem o seletor de pastas do sistema, como centrais multimídia: "Adicionar pasta local" usa o seletor próprio pelo caminho com a permissão de armazenamento comum, em vez de fechar, e o IndexWeb liga com essa mesma permissão; atalhos de teclado como no Explorador do Windows no app e no IndexWeb: setas pela grade, seleção com Shift/Ctrl, digitar o nome, copiar/recortar/colar, propriedades e modos de exibição; PDF com senha no leitor do app, com a opção de lembrar a senha cifrada no aparelho; Drive guardado de vez: miniaturas num arquivo permanente próprio, pastas abrem da cópia salva com o registro de mudanças do Drive e continuam navegáveis sem rede; IndexWeb baixa pela página com janela de progresso própria de cada layout e salva no fim; abre arquivos em nova aba, avisa antes de sair no meio de uma transferência, explica as falhas com "Tentar de novo" e pergunta se desliga ao fim do envio; senha salva no navegador, instalar como app e Locais na coluna de pastas; botões flutuantes Recentes, Downloads e IndexWeb (liga/desliga); IndexWeb: arquivos pelo navegador do computador, do celular ou do tablet, com 6 layouts à escolha; atalhos no ícone do app e de pastas na tela inicial; digitalizar documentos; player de vídeo; "Salvar no Index" no compartilhar; Recentes do Drive; leitor de documentos: PDF, Word (docx e
+> com a v0.13.1; versão atual v0.31.0 (`dist/index-v0.31.0-fase13.apk`, editor de fotos no Index Photo: recortar, girar, endireitar, espelhar, ajustes de cor, inverter cores, desenhar, texto, formas, borrar/pixelar, com textos e formas ajustáveis depois de colocados, desfazer/refazer e salvar por cima ou como outro arquivo mantendo os dados da foto; módulos renomeados para Index Music, Index Cinema, Index Photo, Index Documents e Index Web (antes iVibes, iCinema, iPhoto, iDocuments e iWeb); iVibes: player de música com playlists, gêneros, capas e artistas de fontes públicas, segundo plano e tela de bloqueio; gerenciador de downloads com links, torrents e a atividade do próprio Index (miniaturas, offline, envios) com velocidade; Drive offline com pausa, retomada e pastas parcialmente offline; pasta de galeria no atalho do ícone; iCinema: girar a tela, sincronizar a legenda em tempo real, buscar legenda no OpenSubtitles e legenda ligada sozinha, quadro do vídeo como miniatura; configurações organizadas por módulo; tela de erro em vez de fechar; Android 10 ou anterior sem o seletor de pastas do sistema, como centrais multimídia: "Adicionar pasta local" usa o seletor próprio pelo caminho com a permissão de armazenamento comum, em vez de fechar, e o IndexWeb liga com essa mesma permissão; atalhos de teclado como no Explorador do Windows no app e no IndexWeb: setas pela grade, seleção com Shift/Ctrl, digitar o nome, copiar/recortar/colar, propriedades e modos de exibição; PDF com senha no leitor do app, com a opção de lembrar a senha cifrada no aparelho; Drive guardado de vez: miniaturas num arquivo permanente próprio, pastas abrem da cópia salva com o registro de mudanças do Drive e continuam navegáveis sem rede; IndexWeb baixa pela página com janela de progresso própria de cada layout e salva no fim; abre arquivos em nova aba, avisa antes de sair no meio de uma transferência, explica as falhas com "Tentar de novo" e pergunta se desliga ao fim do envio; senha salva no navegador, instalar como app e Locais na coluna de pastas; botões flutuantes Recentes, Downloads e IndexWeb (liga/desliga); IndexWeb: arquivos pelo navegador do computador, do celular ou do tablet, com 6 layouts à escolha; atalhos no ícone do app e de pastas na tela inicial; digitalizar documentos; player de vídeo; "Salvar no Index" no compartilhar; Recentes do Drive; leitor de documentos: PDF, Word (docx e
 > doc) com formatação, aberto também por outros apps, Excel, PowerPoint, LibreOffice, texto, Markdown, CSV, RTF). A fase 4 (senha) foi absorvida pelas fases
 > 6 (bloqueio do app) e 8 (pastas protegidas). Planejamento e histórico das decisões em `contexto.txt`.
 
@@ -898,6 +898,24 @@ No app (teclado físico) e no IndexWeb, em todos os layouts:
   além de Aparência, Miniaturas, Drive, Segurança e Dados.
 - **Erros:** falhas inesperadas abrem uma tela de erro com o relatório em vez de fechar o app.
 
+## Editor de fotos e nomes dos módulos (v0.31.0)
+
+- **Editor do Index Photo:** botão de lápis no visualizador. Recortar (livre, original, 1:1, 4:3, 3:4,
+  16:9, 9:16), girar 90°, endireitar (±45°, corta as bordas vazias), espelhar, ajustes (brilho,
+  contraste, saturação, vermelho, verde, azul, com prévia), inverter cores, desenhar, texto, formas
+  (retângulo, quadrado, círculo, oval, linha, seta, estrela; contorno ou preenchidas) e borrar/pixelar
+  uma área. Textos e formas continuam ajustáveis depois de colocados: tocar seleciona, arrastar move,
+  as alças redimensionam (no texto, o tamanho da letra; na linha/seta, as pontas), cor e tamanho mudam o
+  item, e há Excluir/Editar texto. Eles entram na foto ao salvar ou antes de girar, recortar ou mudar
+  cores. Desfazer/refazer por histórico de passos (desfazer refaz a partir do original).
+- **Salvar:** por cima (local: grava ao lado com nome temporário e troca; Drive: nova versão do mesmo
+  arquivo, com a anterior no histórico do Drive) ou como outro arquivo na mesma pasta (Recentes: a pasta
+  vem do próprio arquivo). JPEG/PNG/WebP mantêm o formato; HEIC, BMP e outros só como cópia em JPEG. Os
+  dados EXIF (data, câmera, GPS) são copiados do original, com a orientação já aplicada. Fotos acima de
+  16 MP (ou do limite de memória do aparelho) abrem reduzidas, e o "salvar por cima" avisa.
+- **Nomes:** Index Music (músicas), Index Cinema (vídeo), Index Photo (fotos), Index Documents
+  (documentos) e Index Web (acesso pelo computador) nas Configurações e nos atalhos.
+
 ## Dependências
 
 | Dependência | Motivo |
@@ -910,7 +928,8 @@ No app (teclado físico) e no IndexWeb, em todos os layouts:
 | `androidx.media3:media3-session` 1.8.0 | iVibes (v0.30.0): tocar em segundo plano com a notificação de mídia, tela de bloqueio, botões de fone/Bluetooth e central do carro. É a forma suportada de expor o player ao sistema; mesma versão do player de vídeo. |
 | `org.libtorrent4j:libtorrent4j` 2.1.0-39 (+ nativas arm64 e arm) | Gerenciador de downloads (v0.30.0): torrents e links magnet. Não há implementação de BitTorrent no Android; a libtorrent (C++) é a referência. É a maior parte do salto do APK (de ~1,7 MB para ~13,7 MB), por causa das bibliotecas nativas das duas arquiteturas. |
 
-Nenhuma outra (v0.19.0 a v0.29.1 não trouxeram nenhuma, e a v0.30.0 só as duas acima: o servidor do
+Nenhuma outra (v0.19.0 a v0.29.1 não trouxeram nenhuma, a v0.30.0 só as duas acima e a v0.31.0 nenhuma,
+pois o editor de fotos usa só o Canvas do Android: o servidor do
 IndexWeb e o mDNS são próprios, e o OpenSubtitles é chamado pela API REST com `HttpURLConnection`). Kotlin vem embutido no AGP 9.
 
 ## Histórico do APK release
@@ -970,3 +989,4 @@ IndexWeb e o mDNS são próprios, e o OpenSubtitles é chamado pela API REST com
 | v0.29.0-fase13 (atalhos de teclado como no Explorador, no app e no IndexWeb) | 1.769.508 bytes (1.728 KB) | — |
 | v0.29.1-fase13 (Android 10 sem seletor de pastas: pastas pelo caminho e IndexWeb) | 1.770.584 bytes (1.729 KB) | — |
 | v0.30.0-fase13 (iVibes, gerenciador de downloads com torrent, offline com pausa, legendas e configurações por módulo) | 14.086.596 bytes (13.756 KB) | — |
+| v0.31.0-fase13 (editor de fotos no Index Photo e módulos renomeados para Index …) | 14.118.216 bytes (13.787 KB) | — |

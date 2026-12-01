@@ -418,6 +418,14 @@ Todas as fases do plano estão concluídas. Snapshot final: dist/index-v0.13.1-f
   tempo real, busca no OpenSubtitles com a chave do usuário (pasta e player), legenda pt/en liga
   sozinha, quadro do vídeo como miniatura. Configurações por módulo; tela de erro em vez de
   fechar. Instalado no S23, no A17, no S21 FE e no Tab S7+; busca de legenda sem teste real.
+- Extra pós-entrega (v0.31.0): editor de fotos no Index Photo e nomes dos módulos.
+  Editor (lápis no visualizador): recortar com proporções, girar, endireitar, espelhar, ajustes de
+  cor com prévia, inverter cores, desenhar, texto, formas (contorno ou preenchidas, seta inclusive)
+  e borrar/pixelar. Textos e formas continuam ajustáveis (tocar, arrastar, alças, cor, tamanho,
+  excluir) até salvar ou girar/recortar/mudar cores. Desfazer/refazer. Salvar por cima (Drive: nova
+  versão do mesmo arquivo) ou como outro arquivo, mantendo os dados EXIF; foto de Recentes acha a
+  pasta pelo próprio arquivo. Módulos renomeados: Index Music (ex-iVibes), Index Cinema, Index
+  Photo, Index Documents e Index Web. Instalado no S23 e no Tab S7+.
 
 Pendências (guardadas em 18/11/2026 para fazer depois):
 - Login do Drive: resolvido em 19/11/2026. Nunca expirou; nada a fazer. Se um dia expirar,

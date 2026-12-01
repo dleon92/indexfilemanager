@@ -4,7 +4,7 @@ import android.content.Context
 import app.index.files.R
 
 /**
- * Ordem das listas de músicas do iVibes (todas as músicas, escolha para playlist, página da
+ * Ordem das listas de músicas do Index Music (todas as músicas, escolha para playlist, página da
  * playlist). A escolha fica guardada por lista.
  */
 object MusicSort {

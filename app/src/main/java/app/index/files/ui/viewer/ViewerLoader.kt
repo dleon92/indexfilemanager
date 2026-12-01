@@ -197,6 +197,14 @@ class ViewerLoader(private val screenLong: Int) {
         regionId = null
     }
 
+    /** Foto editada e salva: a base e o decodificador de recortes antigos não servem mais. */
+    fun evict(id: String) {
+        tileGen.incrementAndGet()
+        cache.remove(id)
+        pending.remove(id)
+        if (!closed) tilePool.execute { if (regionId == id) closeRegion() }
+    }
+
     /** Visualizador fechado: solta tudo. */
     fun close() {
         closed = true

@@ -113,6 +113,10 @@ class LocalSource(private val cr: ContentResolver, private val tree: Uri) : File
         null
     }
 
+    /** Ids do armazenamento ("primary:DCIM/Camera/x.jpg"): a pasta é o que vem antes da última barra. */
+    override fun parentOf(item: FileItem): String? =
+        item.id.takeIf { ':' in it && '/' in it }?.substringBeforeLast('/')
+
     override fun openRead(item: FileItem): InputStream =
         cr.openInputStream(doc(item.id)) ?: throw FileNotFoundException("não foi possível ler")
 

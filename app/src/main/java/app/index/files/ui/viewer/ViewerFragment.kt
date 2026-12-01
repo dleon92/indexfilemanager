@@ -36,10 +36,14 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
 
     /** O que abrir (guardado fora do Bundle: listas grandes e origens não são serializáveis). */
     private class Session(
-        val items: List<FileItem>,
+        val items: MutableList<FileItem>,
         val start: Int,
         val sourceFor: (FileItem) -> FileSource,
         val onClose: (FileItem) -> Unit,
+        /** Pasta de cada foto (null = desconhecida: o editor só salva por cima). */
+        val parentFor: (FileItem) -> String?,
+        /** Uma foto foi editada e salva: a lista de trás recarrega. */
+        val onChanged: () -> Unit,
     )
 
     private var session: Session? = null
@@ -113,6 +117,7 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
             val item = items.getOrNull(current) ?: return@setOnClickListener
             FileOpener.open(this, s.sourceFor(item), item, chooser = true)
         }
+        view.findViewById<View>(R.id.viewer_edit).setOnClickListener { edit() }
         view.findViewById<View>(R.id.viewer_share).setOnClickListener {
             val item = items.getOrNull(current) ?: return@setOnClickListener
             app.index.files.ui.Share.share(this, listOf(item to s.sourceFor(item)))
@@ -178,6 +183,39 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
         ctl.show(WindowInsetsCompat.Type.systemBars())
         ctl.isAppearanceLightStatusBars = savedLightStatus
         ctl.isAppearanceLightNavigationBars = savedLightNav
+    }
+
+    /** Editor de fotos por cima do visualizador; ao salvar, a foto nova aparece aqui. */
+    private fun edit() {
+        val s = session ?: return
+        val item = items.getOrNull(current) ?: return
+        val src = s.sourceFor(item)
+        app.index.files.ui.editor.PhotoEditorFragment.open(
+            requireActivity(), item, src, s.parentFor(item), s.items.map { it.name }.toSet(),
+        ) { saved, replaced -> onEdited(item, src, saved, replaced) }
+    }
+
+    private fun onEdited(old: FileItem, src: FileSource, saved: FileItem, replaced: Boolean) {
+        val s = session ?: return
+        if (view == null) return
+        if (replaced) {
+            val p = s.items.indexOf(old)
+            loader.evict(old.id)
+            app.index.files.thumbs.ThumbnailManager.get(requireContext()).forget(src, listOf(old))
+            if (p >= 0) {
+                s.items[p] = saved
+                adapter.notifyItemChanged(p)
+            }
+        } else if (saved.inViewer) {
+            val p = s.items.indexOf(old).let { if (it < 0) current else it } + 1
+            s.items.add(p, saved)
+            adapter.notifyItemInserted(p)
+            current = p
+            lm.scrollToPosition(p)
+            pager.post { onPageChanged(p) }
+        }
+        renderChrome()
+        s.onChanged()
     }
 
     private fun go(p: Int) {
@@ -347,12 +385,14 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
             items: List<FileItem>,
             start: Int,
             sourceFor: (FileItem) -> FileSource,
+            parentFor: (FileItem) -> String? = { it.parentId.ifEmpty { null } },
+            onChanged: () -> Unit = {},
             onClose: (FileItem) -> Unit,
         ) {
             val fm = act.supportFragmentManager
             if (fm.isStateSaved || items.isEmpty()) return
             if (fm.findFragmentByTag(TAG) != null) return
-            pending = Session(items, start, sourceFor, onClose)
+            pending = Session(items.toMutableList(), start, sourceFor, onClose, parentFor, onChanged)
             fm.beginTransaction().replace(R.id.viewer_host, ViewerFragment(), TAG).commit()
         }
 

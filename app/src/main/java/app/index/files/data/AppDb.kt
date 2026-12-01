@@ -150,7 +150,7 @@ class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db"
 
     /**
      * v11: banco criado do zero na v10 (dados do app limpos) ficou sem a coluna "played" das
-     * playlists (faltava na criação) e o iVibes não abria. Acrescenta se faltar.
+     * playlists (faltava na criação) e o Index Music não abria. Acrescenta se faltar.
      */
     private fun createV11(db: SQLiteDatabase) {
         val has = db.rawQuery("PRAGMA table_info(playlists)", null).use { c ->

@@ -251,7 +251,7 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
             val d = res.getOrNull()
             if (d == null) {
                 // Falha ao ler o índice: nunca tela vazia; ainda dá para adicionar pastas.
-                res.exceptionOrNull()?.let { e -> CrashGuard.report(e, "iVibes") }
+                res.exceptionOrNull()?.let { e -> CrashGuard.report(e, "Index Music") }
                 val (sv, col) = page()
                 col.addView(header())
                 col.addView(emptyState())
