@@ -1,5 +1,6 @@
 package app.index.files.data.drive
 
+import app.index.files.data.dl.Transfers
 import android.content.Context
 import android.os.CancellationSignal
 import android.util.Log
@@ -54,10 +55,11 @@ object DriveApi {
         JSONObject(getText(ctx, BASE + "files/${enc(id)}?fields=thumbnailLink&supportsAllDrives=true"))
             .optString("thumbnailLink").ifEmpty { null }
 
-    fun bytes(ctx: Context, url: String): ByteArray = call(ctx, url) { it.readBytes() }
+    fun bytes(ctx: Context, url: String, track: Transfers.Entry? = null): ByteArray =
+        call(ctx, url) { (track?.count(it) ?: it).readBytes() }
 
     /** Baixa o conteúdo para [dest] (arquivo temporário + rename). */
-    fun download(ctx: Context, id: String, dest: File, signal: CancellationSignal? = null) {
+    fun download(ctx: Context, id: String, dest: File, signal: CancellationSignal? = null, track: Transfers.Entry? = null) {
         val tmp = File(dest.parentFile, dest.name + ".part")
         call(ctx, BASE + "files/${enc(id)}?alt=media&supportsAllDrives=true") { input ->
             tmp.outputStream().use { out ->
@@ -67,6 +69,7 @@ object DriveApi {
                     val n = input.read(buf)
                     if (n < 0) break
                     out.write(buf, 0, n)
+                    track?.add(n.toLong())
                 }
             }
         }

@@ -11,8 +11,12 @@ import android.database.sqlite.SQLiteOpenHelper
  * v2: cache de listagem ("files" + "folders_cached"), base do índice de busca da fase 3.
  * v3: folders_cached.dir_mtime (indexação incremental).
  * v4: roots.indexed_at (Drive).
+ * v5: player de áudio (playlists, músicas das playlists e pastas de leitura).
+ * v6: página de músicas (tags das músicas, histórico de reprodução, dados de fontes públicas).
+ * v7: "Manter offline" do Drive (marcações e cópias locais).
+ * v8: gênero das músicas e playlists automáticas por gênero.
  */
-class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db", null, 4) {
+class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db", null, 13) {
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -40,12 +44,214 @@ class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db"
         createV2(db)
         createV3(db)
         createV4(db)
+        createV5(db)
+        createV6(db)
+        createV7(db)
+        createV8(db)
+        createV9(db)
+        createV12(db)
+        createV13(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createV2(db)
         if (oldVersion < 3) createV3(db)
         if (oldVersion < 4) createV4(db)
+        if (oldVersion < 5) createV5(db)
+        if (oldVersion < 6) createV6(db)
+        if (oldVersion < 7) createV7(db)
+        if (oldVersion < 8) createV8(db)
+        if (oldVersion < 9) createV9(db)
+        if (oldVersion < 10) createV10(db)
+        if (oldVersion < 11) createV11(db)
+        if (oldVersion < 12) createV12(db)
+        if (oldVersion < 13) createV13(db)
+    }
+
+    /**
+     * Player de áudio. Música = raiz + id do arquivo (root_id 0: arquivo de outro app, pela Uri).
+     * Pastas de leitura = pastas cujas músicas (com subpastas) formam a biblioteca do player.
+     */
+    /**
+     * Página de músicas: tags lidas das músicas das pastas de leitura (artista, álbum, faixa,
+     * duração, capa), cada vez que uma música tocou e o que veio de fontes públicas (fotos de
+     * artistas, capas, biografia), com a data da consulta.
+     */
+    private fun createV6(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE music_tracks(
+                root_id INTEGER NOT NULL,
+                doc_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                mime TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                modified INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                artist TEXT NOT NULL,
+                main_artist TEXT NOT NULL,
+                artist_key TEXT NOT NULL,
+                album TEXT NOT NULL,
+                album_artist TEXT NOT NULL,
+                album_key TEXT NOT NULL,
+                year INTEGER NOT NULL,
+                track_no INTEGER NOT NULL,
+                disc_no INTEGER NOT NULL,
+                duration INTEGER NOT NULL,
+                art TEXT NOT NULL,
+                folder_cover TEXT NOT NULL,
+                PRIMARY KEY(root_id, doc_id)) WITHOUT ROWID""",
+        )
+        db.execSQL("CREATE INDEX music_tracks_artist ON music_tracks(artist_key)")
+        db.execSQL("CREATE INDEX music_tracks_album ON music_tracks(album_key)")
+        db.execSQL(
+            """CREATE TABLE music_plays(
+                root_id INTEGER NOT NULL,
+                doc_id TEXT NOT NULL,
+                played_at INTEGER NOT NULL)""",
+        )
+        db.execSQL("CREATE INDEX music_plays_at ON music_plays(played_at)")
+        db.execSQL(
+            """CREATE TABLE music_web(
+                key TEXT PRIMARY KEY,
+                data TEXT NOT NULL,
+                fetched_at INTEGER NOT NULL)""",
+        )
+    }
+
+    /**
+     * Drive offline: o que o usuário marcou (pasta com subpastas, ou arquivo) e cada arquivo
+     * coberto por uma marcação, com o tamanho e a data da cópia local (-1 = ainda não baixado).
+     */
+    /**
+     * Gênero: nomes para exibir ("Rock; Pop"), chaves para consulta (";rock;pop;") e de onde
+     * veio (0 = não achou, 1 = tag, 2 = fonte pública). Playlists automáticas guardam a chave
+     * do gênero e são refeitas a cada varredura. As músicas já lidas são lidas de novo.
+     */
+    private fun createV8(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE music_tracks ADD COLUMN genre TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE music_tracks ADD COLUMN genre_keys TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE music_tracks ADD COLUMN genre_src INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE music_tracks SET modified=-1")
+        db.execSQL("ALTER TABLE playlists ADD COLUMN auto_genre TEXT NOT NULL DEFAULT ''")
+    }
+
+    /** v9: quando cada playlist tocou por último (a lista de playlists segue essa ordem). */
+    private fun createV9(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE playlists ADD COLUMN played INTEGER NOT NULL DEFAULT 0")
+    }
+
+    /**
+     * v10: músicas sem álbum ficaram com a capa embutida de outra música sem álbum (erro da
+     * varredura). Tira essas capas e lê de novo as tags dessas músicas.
+     */
+    private fun createV10(db: SQLiteDatabase) {
+        db.execSQL("UPDATE music_tracks SET art='', modified=-1 WHERE album_key=''")
+    }
+
+    /**
+     * v11: banco criado do zero na v10 (dados do app limpos) ficou sem a coluna "played" das
+     * playlists (faltava na criação) e o iVibes não abria. Acrescenta se faltar.
+     */
+    private fun createV11(db: SQLiteDatabase) {
+        val has = db.rawQuery("PRAGMA table_info(playlists)", null).use { c ->
+            var found = false
+            while (c.moveToNext()) if (c.getString(1) == "played") found = true
+            found
+        }
+        if (!has) createV9(db)
+    }
+
+    /**
+     * v13: offline do Drive com a pasta de cada item e o tamanho no Drive (pastas parcialmente
+     * offline e o andamento de cada pasta no gerenciador de downloads).
+     */
+    private fun createV13(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE drive_offline ADD COLUMN parent TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE drive_offline ADD COLUMN size INTEGER NOT NULL DEFAULT -1")
+    }
+
+    /** v12: gerenciador de downloads (links e torrents) e as partes de cada download por link. */
+    private fun createV12(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE downloads(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind INTEGER NOT NULL,
+                src TEXT NOT NULL,
+                name TEXT NOT NULL,
+                dest_root INTEGER NOT NULL,
+                dest_ids TEXT NOT NULL,
+                dest_names TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                done INTEGER NOT NULL,
+                state INTEGER NOT NULL,
+                error TEXT NOT NULL,
+                parts INTEGER NOT NULL,
+                on_done INTEGER NOT NULL,
+                created INTEGER NOT NULL,
+                finished INTEGER NOT NULL,
+                mime TEXT NOT NULL,
+                result TEXT NOT NULL)""",
+        )
+        db.execSQL(
+            """CREATE TABLE dl_parts(
+                dl_id INTEGER NOT NULL,
+                idx INTEGER NOT NULL,
+                start_at INTEGER NOT NULL,
+                end_at INTEGER NOT NULL,
+                done INTEGER NOT NULL,
+                PRIMARY KEY(dl_id, idx))""",
+        )
+    }
+
+    private fun createV7(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE drive_pins(
+                id TEXT PRIMARY KEY,
+                root_id INTEGER NOT NULL,
+                is_dir INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL,
+                parent TEXT NOT NULL,
+                added INTEGER NOT NULL)""",
+        )
+        db.execSQL(
+            """CREATE TABLE drive_offline(
+                file_id TEXT PRIMARY KEY,
+                pin_id TEXT NOT NULL,
+                is_dir INTEGER NOT NULL,
+                local_size INTEGER NOT NULL,
+                local_modified INTEGER NOT NULL)""",
+        )
+        db.execSQL("CREATE INDEX drive_offline_pin ON drive_offline(pin_id)")
+    }
+
+    private fun createV5(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE playlists(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                created INTEGER NOT NULL)""",
+        )
+        db.execSQL(
+            """CREATE TABLE playlist_tracks(
+                playlist_id INTEGER NOT NULL,
+                pos INTEGER NOT NULL,
+                root_id INTEGER NOT NULL,
+                doc_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                mime TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                PRIMARY KEY(playlist_id, pos)) WITHOUT ROWID""",
+        )
+        db.execSQL(
+            """CREATE TABLE music_folders(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                root_id INTEGER NOT NULL,
+                folder_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL,
+                UNIQUE(root_id, folder_id))""",
+        )
     }
 
     /** Última indexação completa da raiz (o Drive não é reindexado a cada abertura). */

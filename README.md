@@ -3,7 +3,7 @@
 Gerenciador de arquivos Android ultraleve, focado em fotos e vídeos (pastas locais e Google Drive).
 
 > Estado: **todas as fases concluídas** — fase 13 (Polimento e entrega) aprovada em 11/11/2026
-> com a v0.13.1; versão atual v0.29.1 (`dist/index-v0.29.1-fase13.apk`, Android 10 ou anterior sem o seletor de pastas do sistema, como centrais multimídia: "Adicionar pasta local" usa o seletor próprio pelo caminho com a permissão de armazenamento comum, em vez de fechar, e o IndexWeb liga com essa mesma permissão; atalhos de teclado como no Explorador do Windows no app e no IndexWeb: setas pela grade, seleção com Shift/Ctrl, digitar o nome, copiar/recortar/colar, propriedades e modos de exibição; PDF com senha no leitor do app, com a opção de lembrar a senha cifrada no aparelho; Drive guardado de vez: miniaturas num arquivo permanente próprio, pastas abrem da cópia salva com o registro de mudanças do Drive e continuam navegáveis sem rede; IndexWeb baixa pela página com janela de progresso própria de cada layout e salva no fim; abre arquivos em nova aba, avisa antes de sair no meio de uma transferência, explica as falhas com "Tentar de novo" e pergunta se desliga ao fim do envio; senha salva no navegador, instalar como app e Locais na coluna de pastas; botões flutuantes Recentes, Downloads e IndexWeb (liga/desliga); IndexWeb: arquivos pelo navegador do computador, do celular ou do tablet, com 6 layouts à escolha; atalhos no ícone do app e de pastas na tela inicial; digitalizar documentos; player de vídeo; "Salvar no Index" no compartilhar; Recentes do Drive; leitor de documentos: PDF, Word (docx e
+> com a v0.13.1; versão atual v0.30.0 (`dist/index-v0.30.0-fase13.apk`, iVibes: player de música com playlists, gêneros, capas e artistas de fontes públicas, segundo plano e tela de bloqueio; gerenciador de downloads com links, torrents e a atividade do próprio Index (miniaturas, offline, envios) com velocidade; Drive offline com pausa, retomada e pastas parcialmente offline; pasta de galeria no atalho do ícone; iCinema: girar a tela, sincronizar a legenda em tempo real, buscar legenda no OpenSubtitles e legenda ligada sozinha, quadro do vídeo como miniatura; configurações organizadas por módulo; tela de erro em vez de fechar; Android 10 ou anterior sem o seletor de pastas do sistema, como centrais multimídia: "Adicionar pasta local" usa o seletor próprio pelo caminho com a permissão de armazenamento comum, em vez de fechar, e o IndexWeb liga com essa mesma permissão; atalhos de teclado como no Explorador do Windows no app e no IndexWeb: setas pela grade, seleção com Shift/Ctrl, digitar o nome, copiar/recortar/colar, propriedades e modos de exibição; PDF com senha no leitor do app, com a opção de lembrar a senha cifrada no aparelho; Drive guardado de vez: miniaturas num arquivo permanente próprio, pastas abrem da cópia salva com o registro de mudanças do Drive e continuam navegáveis sem rede; IndexWeb baixa pela página com janela de progresso própria de cada layout e salva no fim; abre arquivos em nova aba, avisa antes de sair no meio de uma transferência, explica as falhas com "Tentar de novo" e pergunta se desliga ao fim do envio; senha salva no navegador, instalar como app e Locais na coluna de pastas; botões flutuantes Recentes, Downloads e IndexWeb (liga/desliga); IndexWeb: arquivos pelo navegador do computador, do celular ou do tablet, com 6 layouts à escolha; atalhos no ícone do app e de pastas na tela inicial; digitalizar documentos; player de vídeo; "Salvar no Index" no compartilhar; Recentes do Drive; leitor de documentos: PDF, Word (docx e
 > doc) com formatação, aberto também por outros apps, Excel, PowerPoint, LibreOffice, texto, Markdown, CSV, RTF). A fase 4 (senha) foi absorvida pelas fases
 > 6 (bloqueio do app) e 8 (pastas protegidas). Planejamento e histórico das decisões em `contexto.txt`.
 
@@ -869,6 +869,35 @@ No app (teclado físico) e no IndexWeb, em todos os layouts:
 - O IndexWeb liga no Android 10 com essa permissão (antes exigia o "Acesso a todos os arquivos",
   que só existe a partir do Android 11). Testado numa central multimídia de carro com Android 10.
 
+## iVibes, downloads, legendas e configurações por módulo (v0.30.0)
+
+- **iVibes (músicas):** página inicial com carrosséis (tocadas recentemente, artistas, álbuns, mais
+  tocadas, gêneros, adicionadas recentemente, parecidos), páginas de artista e álbum, playlists e
+  playlists automáticas por gênero, fila, aleatório e repetir. Toca em segundo plano com notificação,
+  tela de bloqueio, fones/Bluetooth e central do carro (Media3 Session). "Abrir com" de outros apps
+  abre só o player. Capas que faltam, fotos de artistas, populares e parecidos vêm do Deezer e o
+  resumo da Wikipedia, enviando só nomes de artista/álbum/faixa com User-Agent genérico (desligável).
+  Botão "Atualizar início" lê só o que mudou nas pastas e avisa quantas músicas entraram.
+- **Gerenciador de downloads:** links http(s), torrents e links magnet (libtorrent), pausa, retomada,
+  destino escolhido e velocidade de download e envio. Mostra também o que o próprio Index baixa:
+  miniaturas, capas, arquivos do Drive para abrir, streaming e envios (marcados como cache e somem ao
+  terminar), e as pastas do Drive mantidas offline, com pausa e retomada por pasta (download
+  retomável por Range). Pasta offline incompleta ou interrompida ganha o selo de "parcialmente offline".
+- **Pasta de galeria:** nas Configurações; uma vez definida, o atalho "Galeria" aparece no toque longo
+  do ícone do app (atalho dinâmico; some ao limpar).
+- **iCinema (vídeo):** botão de girar a tela (chave vertical/horizontal travada, só enquanto o vídeo ou
+  a foto está aberto, sempre no mesmo ponto físico da tela); sincronia da legenda em tempo real
+  (±0,1 s/±0,5 s, renderizador de texto com a posição deslocada); legenda em português, senão inglês,
+  liga sozinha; "Buscar legenda" no toque longo do vídeo e no menu de legenda do player, pelo
+  OpenSubtitles.com com a chave do próprio usuário (tutorial nas Configurações); a escolhida é salva
+  como `Nome.pt-BR.srt` ao lado do vídeo. A busca envia o nome do vídeo e, se ele estiver no aparelho,
+  o hash do OpenSubtitles (tamanho + 64 KB do começo e do fim), só quando o usuário pede.
+  "Usar este quadro como miniatura" guarda a escolha em `filesDir/thumbs_custom` (fora do cache que
+  "Limpar miniaturas" apaga); pastas protegidas não têm a opção.
+- **Configurações por módulo:** Gerenciador de arquivos, iCinema, iVibes, iPhoto, iDocuments e iWeb,
+  além de Aparência, Miniaturas, Drive, Segurança e Dados.
+- **Erros:** falhas inesperadas abrem uma tela de erro com o relatório em vez de fechar o app.
+
 ## Dependências
 
 | Dependência | Motivo |
@@ -878,9 +907,11 @@ No app (teclado físico) e no IndexWeb, em todos os layouts:
 | `com.google.android.gms:play-services-auth` 22.0.0 | OAuth do Drive (`AuthorizationClient`). +142 KB no APK após R8. |
 | `com.google.android.gms:play-services-mlkit-document-scanner` 16.0.0 | Digitalizar documentos (v0.18.0): tela, bordas, filtros e PDF vêm do Play services; cliente fino, +107 KB. |
 | `androidx.media3:media3-exoplayer` e `media3-ui` 1.8.0 | Player de vídeo (v0.17.0): MKV/AVI/FLV, legendas embutidas e externas, troca de trilha, o que o `MediaPlayer` do Android não cobre. Da `media3-ui` só `SubtitleView` e `AspectRatioFrameLayout` (controles próprios). +525 KB após R8. |
+| `androidx.media3:media3-session` 1.8.0 | iVibes (v0.30.0): tocar em segundo plano com a notificação de mídia, tela de bloqueio, botões de fone/Bluetooth e central do carro. É a forma suportada de expor o player ao sistema; mesma versão do player de vídeo. |
+| `org.libtorrent4j:libtorrent4j` 2.1.0-39 (+ nativas arm64 e arm) | Gerenciador de downloads (v0.30.0): torrents e links magnet. Não há implementação de BitTorrent no Android; a libtorrent (C++) é a referência. É a maior parte do salto do APK (de ~1,7 MB para ~13,7 MB), por causa das bibliotecas nativas das duas arquiteturas. |
 
-Nenhuma outra (v0.19.0 a v0.29.1 não trouxeram nenhuma: o servidor do IndexWeb e o mDNS são
-próprios). Kotlin vem embutido no AGP 9.
+Nenhuma outra (v0.19.0 a v0.29.1 não trouxeram nenhuma, e a v0.30.0 só as duas acima: o servidor do
+IndexWeb e o mDNS são próprios, e o OpenSubtitles é chamado pela API REST com `HttpURLConnection`). Kotlin vem embutido no AGP 9.
 
 ## Histórico do APK release
 
@@ -938,3 +969,4 @@ próprios). Kotlin vem embutido no AGP 9.
 | v0.28.0-fase13 (PDF com senha, com a opção de lembrar a senha) | 1.763.156 bytes (1.722 KB) | — |
 | v0.29.0-fase13 (atalhos de teclado como no Explorador, no app e no IndexWeb) | 1.769.508 bytes (1.728 KB) | — |
 | v0.29.1-fase13 (Android 10 sem seletor de pastas: pastas pelo caminho e IndexWeb) | 1.770.584 bytes (1.729 KB) | — |
+| v0.30.0-fase13 (iVibes, gerenciador de downloads com torrent, offline com pausa, legendas e configurações por módulo) | 14.086.596 bytes (13.756 KB) | — |

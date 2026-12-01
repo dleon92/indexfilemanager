@@ -110,7 +110,7 @@ class ProtectedFragment : Fragment(R.layout.fragment_list) {
                 // A autenticação pode demorar; nada aqui depende de a tela ainda existir.
                 val app = requireContext().applicationContext
                 main().vaultUi.confirmFolder(e) {
-                    Bg.run({ Protection.unprotect(app, e) }) { res ->
+                    Bg.quiet({ Protection.unprotect(app, e) }) { res ->
                         Toast.makeText(
                             app,
                             if (res.isSuccess) R.string.vault_unprotected else R.string.vault_protect_failed,

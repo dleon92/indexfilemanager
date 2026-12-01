@@ -54,6 +54,7 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
     private val adapter = PageAdapter()
     private var current = 0
     private var chrome = true
+    private lateinit var rotate: android.widget.ImageButton
 
     // Estado compartilhado entre as fotos.
     private var zoom = 1f
@@ -116,6 +117,8 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
             val item = items.getOrNull(current) ?: return@setOnClickListener
             app.index.files.ui.Share.share(this, listOf(item to s.sourceFor(item)))
         }
+        rotate = view.findViewById(R.id.viewer_rotate)
+        app.index.files.ui.ScreenRotate.bind(rotate, this, { activity })
         prev.setOnClickListener { go(current - 1) }
         next.setOnClickListener { go(current + 1) }
 
@@ -150,6 +153,7 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
 
     override fun onDestroyView() {
         super.onDestroyView()
+        app.index.files.ui.ScreenRotate.restore(activity, this)
         cleanup()
     }
 
@@ -200,6 +204,7 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
         counter.text = getString(R.string.viewer_counter, current + 1, items.size)
         val vis = if (chrome) View.VISIBLE else View.GONE
         top.visibility = vis
+        rotate.visibility = vis
         prev.visibility = if (chrome && current > 0) View.VISIBLE else View.GONE
         next.visibility = if (chrome && current < items.size - 1) View.VISIBLE else View.GONE
         val win = requireActivity().window

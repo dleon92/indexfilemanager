@@ -8,11 +8,15 @@ import app.index.files.ui.Themes
 class IndexApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Antes de tudo: erro sem tratamento vira aviso explicado, não fechamento.
+        CrashGuard.install(this)
         // Aplicado antes de qualquer Activity existir: a primeira tela já nasce
         // no tema certo, sem "piscar" claro→escuro.
         Themes.apply(this)
         // Android ≤ 10: pastas lidas pelo caminho dependem da permissão de armazenamento.
         app.index.files.data.Roots.refreshLegacyFiles(this)
+        // Atalho "Galeria" do ícone: só com a pasta da galeria definida.
+        app.index.files.ui.GalleryShortcut.sync(this)
     }
 
     /**

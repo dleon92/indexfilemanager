@@ -83,6 +83,30 @@
         </menu>
     </item>
 
+    <!-- Player de áudio: tocar as músicas da pasta (com subpastas) ou guardá-la na biblioteca. -->
+    <item
+        android:id="@+id/action_music_menu"
+        android:title="@string/audio_menu"
+        app:showAsAction="never">
+        <menu>
+            <item
+                android:id="@+id/action_play_music"
+                android:title="@string/audio_play_folder" />
+            <item
+                android:id="@+id/action_shuffle_music"
+                android:title="@string/audio_shuffle_folder" />
+            <item
+                android:id="@+id/action_music_folder"
+                android:title="@string/audio_add_reading_folder" />
+            <item
+                android:id="@+id/action_music_home"
+                android:title="@string/music_home" />
+            <item
+                android:id="@+id/action_open_player"
+                android:title="@string/audio_open_player" />
+        </menu>
+    </item>
+
     <item
         android:id="@+id/action_select"
         android:title="@string/select"
@@ -93,6 +117,17 @@
         android:title="@string/preload_all"
         app:showAsAction="never" />
 
+
+    <!-- Drive: manter a pasta aberta no aparelho, ou baixar de novo o que mudou. -->
+    <item
+        android:id="@+id/action_offline_folder"
+        android:title="@string/offline_keep_folder"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_offline_sync"
+        android:title="@string/offline_sync_now"
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_set_start"

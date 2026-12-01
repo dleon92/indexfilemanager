@@ -110,12 +110,12 @@ class DrivePickerFragment : Fragment(R.layout.fragment_drive_picker) {
         progress.visibility = View.VISIBLE
         val id = ids.last()
         val app = requireContext().applicationContext
-        Bg.run({
+        Bg.quiet({
             val items = if (id == SHARED) DriveApi.sharedFolders(app) else DriveApi.folders(app, id)
             // Pasta protegida não aparece nem no seletor.
             items.filter { !Vault.isHiddenTag(app, Roots.DRIVE, it.id) }.sortedWith(comparatorFor(SortSpec(SortSpec.NAME, true, true)))
         }) { res ->
-            if (g != gen || view == null) return@run
+            if (g != gen || view == null) return@quiet
             progress.visibility = View.GONE
             res.onSuccess { items ->
                 adapter.set(items.map { Entry(it.id, it.name, R.drawable.ic_folder) })
@@ -147,14 +147,14 @@ class DrivePickerFragment : Fragment(R.layout.fragment_drive_picker) {
         val name = names.last()
         val app = requireContext().applicationContext
         add.isEnabled = false
-        Bg.run({ Roots.addDrive(app, id, name) }) { res ->
+        Bg.quiet({ Roots.addDrive(app, id, name) }) { res ->
             res.onSuccess { newId ->
                 if (newId == -1L) {
                     Toast.makeText(app, R.string.folder_already_added, Toast.LENGTH_SHORT).show()
                 } else {
                     Indexer.start(app, newId)
                 }
-                if (view == null) return@run
+                if (view == null) return@quiet
                 parentFragmentManager.setFragmentResult(MainActivity.ROOTS_CHANGED, Bundle.EMPTY)
                 parentFragmentManager.popBackStack()
             }.onFailure {

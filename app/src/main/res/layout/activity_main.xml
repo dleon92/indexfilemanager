@@ -68,6 +68,19 @@
                     android:visibility="gone">
 
                     <ImageButton
+                        android:id="@+id/fab_music"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="12dp"
+                        android:background="@drawable/fab_vibes_bg"
+                        android:contentDescription="@string/music_home"
+                        android:elevation="4dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_vibes_fg"
+                        android:tooltipText="@string/music_home"
+                        android:visibility="gone" />
+
+                    <ImageButton
                         android:id="@+id/fab_recent"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
@@ -102,7 +115,16 @@
                 </LinearLayout>
             </FrameLayout>
         </LinearLayout>
+
+        <!-- Player de áudio com fila: música atual, tocar/pausar, próxima e parar. -->
+        <include layout="@layout/audio_mini" />
     </LinearLayout>
+
+    <!-- Página de músicas (tela cheia; o player abre por cima dela, no viewer_host). -->
+    <FrameLayout
+        android:id="@+id/music_host"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <!-- Visualizador de fotos (tela cheia, por cima do conteúdo e por baixo do bloqueio). -->
     <FrameLayout

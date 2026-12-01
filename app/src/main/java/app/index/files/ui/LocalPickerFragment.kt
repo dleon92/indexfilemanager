@@ -140,14 +140,14 @@ class LocalPickerFragment : Fragment(R.layout.fragment_drive_picker) {
         val name = names.last()
         val app = requireContext().applicationContext
         add.isEnabled = false
-        Bg.run({ Roots.addFile(app, File(p), name) }) { res ->
+        Bg.quiet({ Roots.addFile(app, File(p), name) }) { res ->
             res.onSuccess { newId ->
                 if (newId == -1L) {
                     Toast.makeText(app, R.string.folder_already_added, Toast.LENGTH_SHORT).show()
                 } else {
                     Indexer.start(app, newId)
                 }
-                if (view == null) return@run
+                if (view == null) return@quiet
                 parentFragmentManager.setFragmentResult(MainActivity.ROOTS_CHANGED, Bundle.EMPTY)
                 parentFragmentManager.popBackStack()
             }.onFailure {

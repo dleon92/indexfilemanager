@@ -1,5 +1,6 @@
 package app.index.files.data.drive
 
+import app.index.files.data.dl.Transfers
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -120,6 +121,8 @@ class DriveStreamProvider : ContentProvider() {
             }
         }
         private val lanes = ArrayList<Lane>(MAX_LANES)
+        /** Aparece no gerenciador de downloads (cache) enquanto o player segura o arquivo. */
+        private val transfer = Transfers.begin(Transfers.STREAM, name, total)
         private var closed = false
         private var tick = 0L
 
@@ -249,6 +252,7 @@ class DriveStreamProvider : ContentProvider() {
                         "${served / 1024} KB entregues, $waits esperas (${waitMs} ms) de ${total / 1024} KB",
                 )
             }
+            Transfers.end(transfer)
             StreamService.streamClosed()
             thread.quitSafely()
         }
@@ -327,6 +331,7 @@ class DriveStreamProvider : ContentProvider() {
                             if (quit) return // encerrada durante o download: não repovoa o cache
                             cache[target] = buf
                             fetched += len
+                            transfer.add(len.toLong())
                             if (next == target) next++
                             failures = 0
                             lock.notifyAll()

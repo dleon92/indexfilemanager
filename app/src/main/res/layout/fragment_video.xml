@@ -85,6 +85,16 @@
                 android:textColor="#FFFFFFFF"
                 android:textSize="16sp" />
 
+            <!-- Usar o quadro atual como miniatura (segurar: voltar à automática). -->
+            <ImageButton
+                android:id="@+id/video_thumb"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/video_thumb_set"
+                android:src="@drawable/ic_image"
+                android:tint="#FFFFFFFF" />
+
             <ImageButton
                 android:id="@+id/video_audio"
                 android:layout_width="48dp"
@@ -166,6 +176,64 @@
                     android:textColor="#B3FFFFFF"
                     android:textSize="13sp" />
             </LinearLayout>
+
+            <!-- Sincronizar a legenda (só com legenda ligada): vale na hora, com o vídeo tocando. -->
+            <LinearLayout
+                android:id="@+id/video_subsync"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/video_sub_earlier_big"
+                    style="@style/SubSyncButton"
+                    android:contentDescription="@string/video_sub_earlier_big"
+                    android:text="@string/video_sub_minus_big" />
+
+                <TextView
+                    android:id="@+id/video_sub_earlier"
+                    style="@style/SubSyncButton"
+                    android:contentDescription="@string/video_sub_earlier"
+                    android:text="@string/video_sub_minus" />
+
+                <TextView
+                    android:id="@+id/video_sub_offset"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:ellipsize="end"
+                    android:fontFeatureSettings="tnum"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/video_sub_later"
+                    style="@style/SubSyncButton"
+                    android:contentDescription="@string/video_sub_later"
+                    android:text="@string/video_sub_plus" />
+
+                <TextView
+                    android:id="@+id/video_sub_later_big"
+                    style="@style/SubSyncButton"
+                    android:contentDescription="@string/video_sub_later_big"
+                    android:text="@string/video_sub_plus_big" />
+            </LinearLayout>
         </LinearLayout>
+
+        <!-- Girar a tela: posição fixa no aparelho, calculada em ScreenRotate. -->
+        <ImageButton
+            android:id="@+id/video_rotate"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top|start"
+            android:background="@drawable/rotate_button_bg"
+            android:contentDescription="@string/rotate_landscape"
+            android:src="@drawable/ic_screen_rotation" />
     </FrameLayout>
 </FrameLayout>

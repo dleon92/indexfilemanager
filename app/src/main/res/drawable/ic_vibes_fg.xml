@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Frente do ícone do iVibes: disco de vinil com a nota (grande, dentro da área visível do ícone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="1.14"
+        android:scaleY="1.14">
+        <!-- Disco -->
+        <path
+            android:fillColor="#FF1A1A1A"
+            android:pathData="M24,54a30,30 0,1 1,60 0a30,30 0,1 1,-60 0z" />
+        <!-- Sulcos -->
+        <path
+            android:pathData="M30,54a24,24 0,1 1,48 0a24,24 0,1 1,-48 0z"
+            android:strokeWidth="1.2"
+            android:strokeColor="#FF3A3A3A" />
+        <path
+            android:pathData="M36,54a18,18 0,1 1,36 0a18,18 0,1 1,-36 0z"
+            android:strokeWidth="1.2"
+            android:strokeColor="#FF3A3A3A" />
+        <!-- Selo âmbar e furo -->
+        <path
+            android:fillColor="#FFFFC107"
+            android:pathData="M45,54a9,9 0,1 1,18 0a9,9 0,1 1,-18 0z" />
+        <path
+            android:fillColor="#FF1A1A1A"
+            android:pathData="M51.5,54a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0z" />
+        <!-- Nota -->
+        <path
+            android:fillColor="#FF1A1A1A"
+            android:pathData="M63,27h5v20a6,6 0,1 1,-5 -5.9z" />
+    </group>
+</vector>

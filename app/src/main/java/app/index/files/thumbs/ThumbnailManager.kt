@@ -280,7 +280,9 @@ class ThumbnailManager private constructor(ctx: Context) {
             else -> MAX_SIDE
         }
         val raw = try {
-            src.loadThumbnail(item, side, null)
+            // Quadro escolhido no player vale mais que o automático (pastas protegidas não têm).
+            (if (src !is VaultSource && item.kind == FileItem.KIND_VIDEO) CustomThumbs.load(app, src.cacheTag, item, side) else null)
+                ?: src.loadThumbnail(item, side, null)
         } catch (e: java.io.IOException) {
             // Rede (Drive) ou E/S: falha passageira, não grava o marcador permanente.
             netFailedAt = System.currentTimeMillis()

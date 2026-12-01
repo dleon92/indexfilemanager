@@ -183,6 +183,7 @@ class ManageFoldersFragment : Fragment(R.layout.fragment_list) {
                 val app = ctx.applicationContext
                 Bg.run({ Roots.remove(app, r.id) }) {
                     if (!r.isRecent) FolderShortcut.removed(app, r.id)
+                    GalleryShortcut.rootRemoved(app, r.id)
                     if (view != null) load()
                 }
             }

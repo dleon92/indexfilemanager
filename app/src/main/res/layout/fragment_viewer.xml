@@ -94,4 +94,14 @@
         android:background="@drawable/viewer_side_button"
         android:contentDescription="@string/viewer_next"
         android:src="@drawable/ic_chevron_right" />
+
+    <!-- Girar a tela: posição fixa no aparelho, calculada em ScreenRotate. -->
+    <ImageButton
+        android:id="@+id/viewer_rotate"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|start"
+        android:background="@drawable/rotate_button_bg"
+        android:contentDescription="@string/rotate_landscape"
+        android:src="@drawable/ic_screen_rotation" />
 </FrameLayout>

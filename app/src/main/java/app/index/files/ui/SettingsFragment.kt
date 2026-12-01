@@ -65,6 +65,22 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         switch(view, R.id.internal_viewer, prefs.internalViewer) { prefs.internalViewer = it }
         switch(view, R.id.internal_docs, prefs.internalDocs) { prefs.internalDocs = it }
         switch(view, R.id.internal_player, prefs.internalPlayer) { prefs.internalPlayer = it }
+        switch(view, R.id.internal_audio, prefs.internalAudio) { prefs.internalAudio = it }
+        switch(view, R.id.audio_rename_tags, prefs.audioRenameByTags) { prefs.audioRenameByTags = it }
+        switch(view, R.id.music_web, prefs.musicWeb) {
+            prefs.musicWeb = it
+            app.index.files.ui.audio.ArtLoader.retryMissing()
+        }
+        view.findViewById<View>(R.id.music_web_clear).setOnClickListener {
+            val ctx = requireContext().applicationContext
+            app.index.files.Bg.run({
+                app.index.files.data.music.MusicWeb.clear(ctx)
+                app.index.files.ui.audio.ArtLoader.clearDisk(ctx)
+            }) {
+                app.index.files.ui.audio.ArtLoader.retryMissing()
+                android.widget.Toast.makeText(ctx, R.string.music_web_cleared, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
         val seekOpts = intArrayOf(5, 10, 15, 30, 60)
         val seekLabels = seekOpts.map { getString(R.string.seconds_n, it) }.toTypedArray()
         choiceRow(view, R.id.row_seek_forward, R.string.seek_forward_title, seekLabels,
@@ -72,6 +88,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         choiceRow(view, R.id.row_seek_back, R.string.seek_back_title, seekLabels,
             { seekOpts.indexOf(prefs.seekBackSec).coerceAtLeast(0) }) { prefs.seekBackSec = seekOpts[it] }
         bindStartFolder(view)
+        bindGalleryFolder(view)
         // Sobre: versão instalada (do pacote, sem BuildConfig).
         val ctx = requireContext()
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
@@ -203,6 +220,74 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         choiceRow(view, R.id.row_drive_open, R.string.drive_open_mode, openModes, { prefs.driveOpenMode }) {
             prefs.driveOpenMode = it
         }
+        bindOffline(view)
+    }
+
+    // --- Drive offline: o que está no aparelho, atualizar, apagar ---
+
+    private val offline = app.index.files.data.drive.DriveOffline
+    private var offlineRow: View? = null
+    private val offlineListener: () -> Unit = { offlineRow?.let { renderOffline(it) } }
+
+    private fun bindOffline(view: View) {
+        val row = view.findViewById<View>(R.id.row_drive_offline)
+        offlineRow = row
+        row.findViewById<TextView>(R.id.title).setText(R.string.offline_title)
+        renderOffline(row)
+        offline.addListener(offlineListener)
+        viewLifecycleOwner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                offline.removeListener(offlineListener)
+                offlineRow = null
+            }
+        })
+        row.setOnClickListener {
+            val ctx = requireContext().applicationContext
+            if (!offline.anyPins(ctx)) {
+                android.widget.Toast.makeText(ctx, R.string.offline_summary_none, android.widget.Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            val running = offline.status.running
+            val opts = arrayOf(getString(if (running) R.string.offline_cancel else R.string.offline_sync_now), getString(R.string.offline_clear))
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.offline_title)
+                .setItems(opts) { _, which ->
+                    if (which == 0) {
+                        if (running) offline.cancel() else offline.sync(ctx)
+                    } else {
+                        Bg.run({ android.text.format.Formatter.formatShortFileSize(ctx, offline.usedBytes(ctx)) }) { res ->
+                            if (view == null) return@run
+                            AlertDialog.Builder(requireContext())
+                                .setMessage(getString(R.string.offline_clear_confirm, res.getOrNull().orEmpty()))
+                                .setPositiveButton(R.string.offline_clear) { _, _ ->
+                                    Bg.run({ offline.clearAll(ctx) }) {
+                                        android.widget.Toast.makeText(ctx, R.string.offline_removed, android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .setNegativeButton(R.string.cancel, null)
+                                .show()
+                        }
+                    }
+                }
+                .show()
+        }
+        switch(view, R.id.drive_offline_wifi, prefs.driveOfflineWifiOnly) { prefs.driveOfflineWifiOnly = it }
+    }
+
+    private fun renderOffline(row: View) {
+        val ctx = requireContext().applicationContext
+        val summary = row.findViewById<TextView>(R.id.summary)
+        val st = offline.status
+        Bg.run({ offline.pins(ctx).size to offline.usedBytes(ctx) }) { res ->
+            if (offlineRow !== row) return@run
+            val (n, bytes) = res.getOrNull() ?: return@run
+            summary.text = when {
+                st.running && st.total > 0 -> getString(R.string.offline_syncing, st.done, st.total)
+                st.running -> getString(R.string.offline_notif_checking)
+                n == 0 -> getString(R.string.offline_summary_none)
+                else -> resources.getQuantityString(R.plurals.offline_summary, n, n, android.text.format.Formatter.formatShortFileSize(ctx, bytes))
+            }
+        }
     }
 
     // --- Aparência ---
@@ -285,6 +370,62 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             { prefs.openWithImageApps }, { prefs.openWithImageApps = it })
         bindAppList(view, R.id.row_share_apps, R.string.share_apps_title, R.string.share_apps_none, OpenWith::shareTargets,
             { prefs.shareApps }, { prefs.shareApps = it })
+        bindOpenSubtitlesKey(view)
+    }
+
+    /** Chave de API do OpenSubtitles ("Buscar legenda" no toque longo de um vídeo). */
+    private fun bindOpenSubtitlesKey(view: View) {
+        val row = view.findViewById<View>(R.id.row_opensubtitles_key)
+        row.findViewById<TextView>(R.id.title).setText(R.string.subs_key_title)
+        val summary = row.findViewById<TextView>(R.id.summary)
+        fun render() {
+            val k = prefs.openSubtitlesKey
+            summary.text = if (k.isEmpty()) getString(R.string.subs_key_none) else getString(R.string.subs_key_set, k.takeLast(4))
+        }
+        render()
+        row.setOnClickListener {
+            val ctx = requireContext()
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            val input = android.widget.EditText(ctx).apply {
+                setText(prefs.openSubtitlesKey)
+                hint = getString(R.string.subs_key_hint)
+                isSingleLine = true
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                    android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            }
+            // Tutorial (com o link tocável) e o campo, numa coluna que rola em telas baixas.
+            val steps = TextView(ctx).apply {
+                text = androidx.core.text.HtmlCompat.fromHtml(getString(R.string.subs_key_tutorial), androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY)
+                movementMethod = android.text.method.LinkMovementMethod.getInstance()
+                setTextIsSelectable(false)
+                textSize = 14f
+                setLineSpacing(0f, 1.15f)
+            }
+            val col = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(pad, pad / 2, pad, 0)
+                addView(steps)
+                addView(input, android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = pad / 2 })
+            }
+            val box = android.widget.ScrollView(ctx).apply { addView(col) }
+            val b = AlertDialog.Builder(ctx)
+                .setTitle(R.string.subs_key_title)
+                .setView(box)
+                .setPositiveButton(R.string.save) { _, _ ->
+                    prefs.openSubtitlesKey = input.text.toString()
+                    render()
+                }
+                .setNegativeButton(R.string.cancel, null)
+            if (prefs.openSubtitlesKey.isNotEmpty()) {
+                b.setNeutralButton(R.string.subs_key_remove) { _, _ ->
+                    prefs.openSubtitlesKey = ""
+                    render()
+                }
+            }
+            b.show()
+        }
     }
 
     /** Quais apps aparecem no "Abrir com..." para um tipo (nenhum marcado = todos os apps). */
@@ -622,6 +763,54 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                     .setNegativeButton(R.string.cancel, null)
                     .show()
             }
+        }
+    }
+
+    /**
+     * "Definir pasta de galeria": raiz e subpastas (pode ser só de leitura). Definida, aparece o
+     * atalho "Galeria" ao segurar o ícone do app; removida, o atalho some.
+     */
+    private fun bindGalleryFolder(view: View) {
+        val row = view.findViewById<View>(R.id.row_gallery_folder)
+        val summary = row.findViewById<TextView>(R.id.summary)
+        row.findViewById<TextView>(R.id.title).setText(R.string.gallery_folder)
+        fun show() {
+            summary.text = if (prefs.galleryRoot == 0L) getString(R.string.gallery_folder_none)
+            else prefs.galleryNames.joinToString(" › ")
+        }
+        show()
+        val pick = {
+            DestPicker.pick(requireActivity(), android = false, writable = false, title = R.string.gallery_folder, here = R.string.gallery_folder_here) { d ->
+                val ids = d.ids.split("\n").filter { it.isNotEmpty() }
+                val names = d.names.split("\n").filter { it.isNotEmpty() }
+                prefs.setGallery(d.root, ids, names)
+                GalleryShortcut.sync(requireContext())
+                if (isAdded) {
+                    show()
+                    Toast.makeText(requireContext(), getString(R.string.gallery_folder_set, names.lastOrNull().orEmpty()), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        row.setOnClickListener {
+            if (prefs.galleryRoot == 0L) {
+                pick()
+                return@setOnClickListener
+            }
+            val items = arrayOf(getString(R.string.gallery_folder_change), getString(R.string.gallery_folder_clear))
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.gallery_folder)
+                .setItems(items) { _, which ->
+                    if (which == 0) {
+                        pick()
+                    } else {
+                        prefs.setGallery(0L)
+                        GalleryShortcut.sync(requireContext())
+                        show()
+                        Toast.makeText(requireContext(), R.string.gallery_folder_cleared, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
         }
     }
 

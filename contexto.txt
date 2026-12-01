@@ -407,6 +407,17 @@ Todas as fases do plano estão concluídas. Snapshot final: dist/index-v0.13.1-f
   do carro, Unisoc s9863a1h10). "Adicionar pasta local" usa o seletor próprio pelo caminho com a
   permissão de armazenamento comum (legacy), e o IndexWeb, que exigia Android 11, passou a ligar
   com essa permissão. Testado na central: IndexWeb ligou.
+- Extra pós-entrega (v0.30.0): iVibes (músicas), gerenciador de downloads e mais.
+  iVibes: página inicial com carrosséis, artistas, álbuns, playlists e playlists por gênero, fila,
+  segundo plano com notificação, tela de bloqueio e central do carro (media3-session); capas,
+  fotos e parecidos do Deezer e resumo da Wikipedia só com nomes; "Atualizar início".
+  Gerenciador de downloads: links, torrents e magnet (libtorrent4j, APK passou a ~13,7 MB) e a
+  atividade do próprio Index (miniaturas, capas, abrir do Drive, streaming, envios) com velocidade;
+  Drive offline com pausa/retomada por pasta e selo de parcialmente offline. Pasta de galeria vira
+  atalho no ícone. iCinema: girar a tela (chave fixa no mesmo ponto), sincronia de legenda em
+  tempo real, busca no OpenSubtitles com a chave do usuário (pasta e player), legenda pt/en liga
+  sozinha, quadro do vídeo como miniatura. Configurações por módulo; tela de erro em vez de
+  fechar. Instalado no S23, no A17, no S21 FE e no Tab S7+; busca de legenda sem teste real.
 
 Pendências (guardadas em 18/11/2026 para fazer depois):
 - Login do Drive: resolvido em 19/11/2026. Nunca expirou; nada a fazer. Se um dia expirar,

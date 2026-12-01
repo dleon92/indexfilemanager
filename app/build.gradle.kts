@@ -20,8 +20,8 @@ android {
         applicationId = "app.index.files"
         minSdk = 26
         targetSdk = 37
-        versionCode = 40
-        versionName = "0.29.1"
+        versionCode = 41
+        versionName = "0.30.0"
     }
 
     signingConfigs {
@@ -58,6 +58,10 @@ android {
     }
 
     packaging {
+        // Bibliotecas nativas comprimidas no APK (o torrent tem ~16 MB descomprimido por ABI).
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             // Metadados que não são usados em runtime.
             excludes += listOf("META-INF/*.version", "META-INF/**/*.kotlin_module", "kotlin/**", "DebugProbesKt.bin")
@@ -77,5 +81,9 @@ dependencies {
     implementation(libs.play.services.auth)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    implementation(libs.media3.session)
     implementation(libs.mlkit.doc.scanner)
+    implementation(libs.libtorrent4j)
+    implementation(libs.libtorrent4j.arm64)
+    implementation(libs.libtorrent4j.arm)
 }

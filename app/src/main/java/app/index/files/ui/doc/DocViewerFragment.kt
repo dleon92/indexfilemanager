@@ -102,8 +102,8 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
             return
         }
         val css = css()
-        Bg.run({ DocRender.html(app, s.src, s.item, s.kind, css) }) { res ->
-            if (g != gen || view == null) return@run
+        Bg.quiet({ DocRender.html(app, s.src, s.item, s.kind, css) }) { res ->
+            if (g != gen || view == null) return@quiet
             res.onSuccess { html -> showHtml(html) }.onFailure { fail(it) }
         }
     }
@@ -121,21 +121,21 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
     private fun openPdf(s: Session, tmp: File, password: String?, wrong: Boolean, remember: Boolean = false) {
         val g = ++gen
         val app = requireContext().applicationContext
-        Bg.run({
+        Bg.quiet({
             if (password == null) {
                 try {
-                    return@run Opened.Ok(render(s, tmp, null))
+                    return@quiet Opened.Ok(render(s, tmp, null))
                 } catch (e: SecurityException) {
                     if (!PdfPassword.supported()) throw e
                 }
                 // Protegido: a senha lembrada, se houver.
-                val saved = PdfPasswords.get(app, s.src, s.item) ?: return@run Opened.NeedPassword(false)
+                val saved = PdfPasswords.get(app, s.src, s.item) ?: return@quiet Opened.NeedPassword(false)
                 try {
-                    return@run Opened.Ok(render(s, tmp, saved))
+                    return@quiet Opened.Ok(render(s, tmp, saved))
                 } catch (e: SecurityException) {
                     // A senha do arquivo mudou: esquece a antiga.
                     PdfPasswords.remove(app, s.src, s.item)
-                    return@run Opened.NeedPassword(false)
+                    return@quiet Opened.NeedPassword(false)
                 }
             }
             try {
@@ -148,7 +148,7 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
         }) { res ->
             if (g != gen || view == null) {
                 (res.getOrNull() as? Opened.Ok)?.r?.close() // o PdfRenderer fecha o descritor junto
-                return@run
+                return@quiet
             }
             res.onSuccess { o ->
                 when (o) {

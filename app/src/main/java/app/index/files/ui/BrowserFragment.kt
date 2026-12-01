@@ -51,6 +51,11 @@ import app.index.files.data.comparatorFor
 import app.index.files.data.drive.AuthRequired
 import app.index.files.data.VaultIndex
 import app.index.files.data.VaultSource
+import app.index.files.data.music.MusicLibrary
+import app.index.files.data.music.QueueEntry
+import app.index.files.data.music.Track
+import app.index.files.data.music.coverAmong
+import app.index.files.data.music.inAudioPlayer
 import app.index.files.security.AppLock
 import app.index.files.security.Vault
 import app.index.files.security.VaultEntry
@@ -225,6 +230,10 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         view.findViewById<View>(R.id.random_full).setOnClickListener { exitRandom() }
         preloadBar = view.findViewById(R.id.preload_bar)
         adapter.isSelected = { selecting && it.id in selected }
+        adapter.isOffline = { root?.isDrive == true && app.index.files.data.drive.DriveOffline.isMarked(ctx, it.id) }
+        adapter.isOfflinePartial = { app.index.files.data.drive.DriveOffline.isPartial(ctx, it.id) }
+        app.index.files.data.drive.DriveOffline.addListener(offlineListener)
+        app.index.files.thumbs.CustomThumbs.addListener(customThumbListener)
         pasteBar = view.findViewById(R.id.paste_bar)
         pasteText = view.findViewById(R.id.paste_text)
         view.findViewById<View>(R.id.paste_cancel).setOnClickListener {
@@ -308,8 +317,23 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         }
     }
 
+    /** Downloads do Drive offline andaram: atualiza os selos (e o menu). */
+    /** Quadro escolhido no player virou miniatura: redesenha as miniaturas da pasta. */
+    private val customThumbListener: () -> Unit = {
+        if (view != null) adapter.notifyItemRangeChanged(0, adapter.itemCount)
+    }
+
+    private val offlineListener: () -> Unit = {
+        if (view != null && root?.isDrive == true) {
+            adapter.refreshOffline()
+            activity?.invalidateOptionsMenu()
+        }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
+        app.index.files.data.drive.DriveOffline.removeListener(offlineListener)
+        app.index.files.thumbs.CustomThumbs.removeListener(customThumbListener)
         gen++
         Preload.removeListener(preloadListener)
         // A lista saiu da tela: a RAM da pré-carga dela é solta depois do prazo.
@@ -538,7 +562,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                     // Gravação fora da main e depois da exibição (pasta protegida: índice cifrado).
                     val v = vault
                     val app = requireContext().applicationContext
-                    Bg.run({
+                    Bg.quiet({
                         if (v != null) VaultIndex.write(app, v, folder, parentPath, f.all)
                         else cache.write(r.id, folder, parentPath, f.all)
                     }) {}
@@ -713,13 +737,61 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 return
             }
         }
+        // Músicas: player de áudio do app, com as músicas da pasta na fila (na ordem da tela).
+        if (item.inAudioPlayer && prefs.internalAudio && vault == null) {
+            playAudio(item)
+            return
+        }
         // Vídeos: player do app (legendas com o mesmo nome vêm da pasta).
         if (item.inPlayer && prefs.internalPlayer &&
-            app.index.files.ui.video.VideoFragment.open(requireActivity(), item, source, adapter.items)
+            app.index.files.ui.video.VideoFragment.open(
+                requireActivity(), item, source, adapter.items,
+                if (root?.isRecent == true) item.parentId.ifEmpty { null } else ids.lastOrNull(),
+            )
         ) return
         // Documentos (PDF, Office, LibreOffice, textos): leitor do app.
         if (prefs.internalDocs && app.index.files.ui.doc.DocViewerFragment.open(requireActivity(), item, source)) return
         FileOpener.open(this, source, item)
+    }
+
+    /** Capa da pasta aberta (cover.jpg, folder.jpg…); em Recentes os itens são de pastas diferentes. */
+    private fun folderCover(): FileItem? = if (root?.isRecent == true) null else coverAmong(adapter.items)
+
+    private fun playAudio(item: FileItem) {
+        val r = root ?: return
+        val audios = adapter.items.filter { it.inAudioPlayer }
+        val cover = folderCover()
+        val start = audios.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+        app.index.files.audio.AudioPlayer.play(requireContext(), audios.map { QueueEntry(Track.of(r.id, it), cover) }, start)
+        app.index.files.ui.audio.AudioFragment.open(requireActivity())
+    }
+
+    /** Músicas da pasta aberta e das subpastas (Recentes: as da lista na tela). */
+    private fun playFolderMusic(shuffle: Boolean?) {
+        val r = root ?: return
+        val ctx = requireContext().applicationContext
+        if (r.isRecent) {
+            val audios = adapter.items.filter { it.inAudioPlayer }
+            if (audios.isEmpty()) {
+                Toast.makeText(ctx, R.string.audio_folder_no_music, Toast.LENGTH_SHORT).show()
+                return
+            }
+            app.index.files.audio.AudioPlayer.play(ctx, audios.map { QueueEntry(Track.of(r.id, it)) }, 0, shuffle)
+            app.index.files.ui.audio.AudioFragment.open(requireActivity())
+            return
+        }
+        val folder = ids.last()
+        app.index.files.ui.audio.PlaylistUi.loading(ctx)
+        Bg.run({ MusicLibrary.collect(ctx, r.id, folder) }) { res ->
+            val e = res.getOrNull().orEmpty()
+            if (e.isEmpty()) {
+                Toast.makeText(ctx, R.string.audio_folder_no_music, Toast.LENGTH_SHORT).show()
+                return@run
+            }
+            val start = if (shuffle == true) e.indices.random() else 0
+            app.index.files.audio.AudioPlayer.play(ctx, e, start, shuffle)
+            activity?.let { app.index.files.ui.audio.AudioFragment.open(it) }
+        }
     }
 
     private fun renderCrumbs() {
@@ -775,6 +847,8 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 val edit = !randomActive
                 val sel = selectedItems()
                 menu.findItem(R.id.sel_open_with)?.isVisible = sel.singleOrNull()?.isDir == false
+                menu.findItem(R.id.sel_find_subs)?.isVisible =
+                    edit && root?.isRecent != true && sel.singleOrNull()?.kind == FileItem.KIND_VIDEO
                 menu.findItem(R.id.sel_share)?.isVisible = sel.isNotEmpty() && sel.none { it.isDir }
                 menu.findItem(R.id.sel_rename)?.isVisible = edit && selected.size == 1
                 menu.findItem(R.id.sel_copy)?.isVisible = edit && any
@@ -783,6 +857,15 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 // Proteger: uma pasta só, fora de pasta protegida.
                 menu.findItem(R.id.sel_protect)?.isVisible =
                     edit && vault == null && root?.isRecent != true && selected.size == 1 && selectedItems().singleOrNull()?.isDir == true
+                val music = vault == null && prefs.internalAudio && sel.isNotEmpty() && sel.all { it.inAudioPlayer }
+                menu.findItem(R.id.sel_playlist)?.isVisible = music
+                menu.findItem(R.id.sel_enqueue)?.isVisible = music
+                val drive = vault == null && !randomActive && root?.isDrive == true && root?.isDriveRecent != true &&
+                    sel.isNotEmpty() && sel.any { it.isDir || !app.index.files.data.drive.DriveSource.isGoogleDoc(it) }
+                menu.findItem(R.id.sel_offline)?.apply {
+                    isVisible = drive
+                    setTitle(if (drive && sel.all { offline.isMarked(requireContext(), it.id) }) R.string.offline_remove else R.string.offline_keep)
+                }
                 return
             }
             RandomUi.bindButton(menu.findItem(R.id.action_random), { startRandom() }) {
@@ -822,6 +905,19 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 )?.isChecked = true
             }
             menu.findItem(R.id.action_set_start)?.isVisible = vault == null && !randomActive
+            val driveFolder = vault == null && !randomActive && root?.isDrive == true && root?.isDriveRecent != true && ids.isNotEmpty()
+            val here = driveFolder && offline.isPinned(requireContext(), ids.last())
+            val covered = driveFolder && offline.isMarked(requireContext(), ids.last())
+            menu.findItem(R.id.action_offline_folder)?.apply {
+                // Subpasta de uma pasta mantida offline: já está coberta (desmarca-se pela pasta de cima).
+                isVisible = driveFolder && (here || !covered)
+                setTitle(if (here) R.string.offline_remove_folder else R.string.offline_keep_folder)
+            }
+            menu.findItem(R.id.action_offline_sync)?.isVisible = driveFolder && covered && !offline.status.running
+            menu.findItem(R.id.action_music_menu)?.isVisible = vault == null && !randomActive && prefs.internalAudio
+            menu.findItem(R.id.action_shuffle_music)?.isVisible = !recent
+            menu.findItem(R.id.action_music_folder)?.isVisible = !recent
+            menu.findItem(R.id.action_open_player)?.isVisible = app.index.files.audio.AudioPlayer.hasQueue
             val grid = adapter.grid
             menu.findItem(R.id.action_bigger).isVisible = true // da lista, volta à grade
             menu.findItem(R.id.action_smaller).isVisible = grid
@@ -843,6 +939,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             val cur = spec ?: defaultSpec()
             when (item.itemId) {
                 R.id.sel_open_with -> openWithSelected()
+                R.id.sel_find_subs -> findSubsSelected()
                 R.id.sel_share -> shareSelected()
                 R.id.sel_rename -> renameSelected()
                 R.id.sel_copy -> clipSelected(move = false)
@@ -855,6 +952,28 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 R.id.action_select -> startSelection(null)
                 R.id.action_preload -> startPreload()
                 R.id.sel_protect -> protectSelected()
+                R.id.sel_offline -> offlineSelected()
+                R.id.action_offline_folder -> offlineFolder()
+                R.id.action_offline_sync -> offline.sync(requireContext())
+                R.id.sel_playlist -> root?.let { r ->
+                    app.index.files.ui.audio.PlaylistUi.addTo(requireActivity(), selectedItems().map { Track.of(r.id, it) }) { endSelection() }
+                }
+                R.id.sel_enqueue -> root?.let { r ->
+                    val entries = selectedItems().map { QueueEntry(Track.of(r.id, it), folderCover()) }
+                    endSelection()
+                    val appCtx = requireContext().applicationContext
+                    app.index.files.audio.AudioPlayer.enqueue(appCtx, entries) { n ->
+                        app.index.files.ui.audio.PlaylistUi.toastAdded(appCtx, n)
+                        (activity as? MainActivity)?.refreshAudioBar()
+                    }
+                }
+                R.id.action_play_music -> playFolderMusic(shuffle = null)
+                R.id.action_shuffle_music -> playFolderMusic(shuffle = true)
+                R.id.action_music_folder -> root?.let { r ->
+                    app.index.files.ui.audio.MusicFolderPicker.addFolder(requireContext(), r.id, ids.last(), names.last(), names.joinToString("/"))
+                }
+                R.id.action_open_player -> (activity as? MainActivity)?.openAudioPlayer()
+                R.id.action_music_home -> (activity as? MainActivity)?.openMusicHome()
                 R.id.action_search -> openSearch()
                 R.id.action_set_start -> setAsStart()
                 R.id.sort_name -> setSpec(cur.copy(by = SortSpec.NAME))
@@ -1243,6 +1362,19 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         FileOpener.open(this, source, item, chooser = true)
     }
 
+    /** "Buscar legenda": pesquisa pelo nome do vídeo e salva a escolhida nesta pasta. */
+    private fun findSubsSelected() {
+        val video = selectedItems().singleOrNull()?.takeIf { it.kind == FileItem.KIND_VIDEO } ?: return
+        val siblings = adapter.items.toList()
+        endSelection()
+        withWrite {
+            val at = here() ?: return@withWrite
+            app.index.files.ui.video.SubtitleSearch.start(this, at.src, at.folderId, video, siblings) { _ ->
+                if (view != null) load(lm.onSaveInstanceState())
+            }
+        }
+    }
+
     /** "Compartilhar": os arquivos selecionados (pastas não entram). */
     private fun shareSelected() {
         val files = selectedItems().filter { !it.isDir }
@@ -1252,6 +1384,69 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
     }
 
     private fun selectedItems(): List<FileItem> = adapter.items.filter { it.id in selected }
+
+    // ---- Drive: manter offline ----
+
+    private val offline = app.index.files.data.drive.DriveOffline
+
+    /** Marca (ou desmarca, se todos já estão offline) os itens selecionados. */
+    private fun offlineSelected() {
+        val r = root ?: return
+        val items = selectedItems()
+        endSelection()
+        if (items.isEmpty()) return
+        val appCtx = requireContext().applicationContext
+        val remove = items.all { offline.isMarked(appCtx, it.id) }
+        val parent = ids.last()
+        val path = names.drop(1).joinToString("/")
+        Bg.run({
+            if (remove) offline.unpin(appCtx, items.map { it.id }) else offline.pin(appCtx, r.id, parent, path, items).let { -1 }
+        }) { res ->
+            val n = res.getOrNull() ?: return@run
+            if (remove) {
+                android.widget.Toast.makeText(appCtx, if (n > 0) R.string.offline_removed else R.string.offline_part_of_pin, android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                offlineStarted(appCtx)
+            }
+        }
+    }
+
+    /** Pasta aberta: manter offline (com subpastas) ou tirar. */
+    private fun offlineFolder() {
+        val r = root ?: return
+        if (ids.isEmpty()) return
+        val appCtx = requireContext().applicationContext
+        val id = ids.last()
+        if (offline.isPinned(appCtx, id)) {
+            Bg.run({ offline.unpin(appCtx, listOf(id)) }) {
+                android.widget.Toast.makeText(appCtx, R.string.offline_removed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        val name = names.last()
+        Bg.run({
+            if (ids.size == 1) {
+                offline.pinRoot(appCtx, r.id, id, name)
+            } else {
+                val folder = FileItem(id, name, "", 0, 0, true)
+                offline.pin(appCtx, r.id, ids[ids.size - 2], names.drop(1).dropLast(1).joinToString("/"), listOf(folder))
+            }
+        }) { offlineStarted(appCtx) }
+    }
+
+    private fun offlineStarted(appCtx: android.content.Context) {
+        val net = offline.network(appCtx)
+        android.widget.Toast.makeText(
+            appCtx,
+            when (net) {
+                offline.RESULT_NO_NETWORK -> R.string.offline_no_network
+                offline.RESULT_WAIT_WIFI -> R.string.offline_wait_wifi
+                else -> R.string.offline_added
+            },
+            android.widget.Toast.LENGTH_LONG,
+        ).show()
+        if (net == offline.RESULT_OK) offline.sync(appCtx)
+    }
 
     private fun here(): Loc? {
         val r = root ?: return null

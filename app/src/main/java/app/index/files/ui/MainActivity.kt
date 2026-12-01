@@ -151,7 +151,7 @@ class MainActivity : AppCompatActivity() {
         replaceRootId = savedInstanceState?.getLong(S_REPLACE, -1L) ?: -1L
         if (savedInstanceState == null) {
             if (!readShare(intent)) return
-            pendingShortcut = intent?.action?.takeIf { it == ACTION_RECENT || it == ACTION_SCAN || it == ACTION_WEB || it == FolderShortcut.ACTION_OPEN_ROOT }
+            pendingShortcut = intent?.action?.takeIf { it == ACTION_RECENT || it == ACTION_SCAN || it == ACTION_WEB || it == FolderShortcut.ACTION_OPEN_ROOT || it == GalleryShortcut.ACTION }
             shortcutRoot = intent?.getLongExtra(FolderShortcut.EXTRA_ROOT, 0L) ?: 0L
         } else {
             @Suppress("DEPRECATION")
@@ -176,10 +176,64 @@ class MainActivity : AppCompatActivity() {
         fm.addOnBackStackChangedListener { syncToolbar() }
         syncToolbar()
         setupFabs()
+        setupAudioBar()
         Preload.addListener(preloadListener)
         if (locked) showLock()
         // Indexação incremental ao abrir o app, depois do primeiro frame (não pesa na abertura).
         if (savedInstanceState == null) Bg.main.postDelayed({ Indexer.start(applicationContext) }, 1500)
+        // Drive offline: baixa o que mudou desde a última vez (no máximo a cada 6 h).
+        if (savedInstanceState == null) Bg.main.postDelayed({
+            if (!isFinishing) app.index.files.data.drive.DriveOffline.syncIfDue(applicationContext)
+        }, 4000)
+        // Toque na notificação do player de áudio: abre o player por cima.
+        if (savedInstanceState == null && intent?.action == ACTION_PLAYER) Bg.main.post { openAudioPlayer() }
+        if (savedInstanceState == null && intent?.action == ACTION_MUSIC) Bg.main.post { openMusicHome() }
+        if (savedInstanceState == null) readDownloadIntent(intent)
+        // Downloads que estavam em andamento quando o app fechou voltam a baixar.
+        app.index.files.data.dl.Downloads.DownloadsUiHook.run = { a, d, folder ->
+            (a as? MainActivity)?.openDownloadManager(d.id, folder)
+        }
+        Bg.main.postDelayed({ if (!isFinishing) app.index.files.data.dl.Downloads.restore(applicationContext) }, 2500)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ACTION_PLAYER) openAudioPlayer()
+        if (intent.action == ACTION_MUSIC) openMusicHome()
+        readDownloadIntent(intent)
+        if (intent.action == GalleryShortcut.ACTION && !AppLock.needsUnlock(this)) openGallery()
+    }
+
+    // ---- Player de áudio: barra no pé da tela enquanto houver fila ----
+
+    private var audioBar: app.index.files.ui.audio.MiniBar? = null
+
+    fun openAudioPlayer() {
+        if (isFinishing || supportFragmentManager.isStateSaved) return
+        app.index.files.ui.audio.AudioFragment.open(this)
+        refreshAudioBar()
+    }
+
+    /** Página de músicas (atalho do ícone, menu): por cima de tudo, abaixo do player. */
+    fun openMusicHome() {
+        if (isFinishing || supportFragmentManager.isStateSaved) return
+        app.index.files.ui.audio.MusicHomeFragment.open(this)
+    }
+
+    private fun setupAudioBar() {
+        audioBar = app.index.files.ui.audio.MiniBar(findViewById(R.id.audio_mini), dark = false) { openAudioPlayer() }
+    }
+
+    /** Liga o controle do player à barra (o serviço já está tocando ou tem fila). */
+    private fun attachAudio() {
+        audioBar?.attach()
+    }
+
+    fun refreshAudioBar() {
+        val bar = audioBar ?: return
+        bar.allowed = app.index.files.ui.audio.AudioFragment.find(this) == null
+        bar.refresh()
+        app.index.files.ui.audio.MusicHomeFragment.find(this)?.refreshMini()
     }
 
     // ---- "Salvar no Index" (menu de compartilhar) ----
@@ -210,6 +264,7 @@ class MainActivity : AppCompatActivity() {
             }
             // Por cima da lista de pastas ("voltar" leva à lista).
             ACTION_WEB -> push(WebFragment())
+            GalleryShortcut.ACTION -> openGallery()
             else -> openStartFolder()
         }
     }
@@ -306,6 +361,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        offlineChip?.detach()
         super.onDestroy()
         Preload.removeListener(preloadListener)
         WebService.removeListener(webListener)
@@ -315,12 +371,22 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var fabs: View
     private lateinit var fabWeb: ImageButton
+    private lateinit var fabMusic: View
+    private var offlineChip: OfflineChip? = null
     private val webListener: () -> Unit = { updateFabs() }
 
     private fun setupFabs() {
         fabs = findViewById(R.id.fabs)
         fabWeb = findViewById(R.id.fab_web)
         findViewById<View>(R.id.fab_recent).setOnClickListener { openRecentShortcut() }
+        fabMusic = findViewById(R.id.fab_music)
+        offlineChip = OfflineChip(this).also { it.attach() }
+        fabMusic.setOnClickListener { openMusicHome() }
+        // Segurar: o player (a fila atual), se houver.
+        fabMusic.setOnLongClickListener {
+            if (app.index.files.audio.AudioPlayer.hasQueue) openAudioPlayer() else openMusicHome()
+            true
+        }
         findViewById<View>(R.id.fab_download).setOnClickListener { openDownloads() }
         // Chave: tocar liga/desliga; segurar abre as configurações do IndexWeb.
         fabWeb.setOnClickListener { toggleWeb() }
@@ -346,6 +412,8 @@ class MainActivity : AppCompatActivity() {
             else -> false
         }
         fabs.visibility = if (show) View.VISIBLE else View.GONE
+        // Página de músicas: só na lista de pastas (a página inicial do Index).
+        fabMusic.visibility = if (f is HomeFragment && Prefs.get(this).internalAudio) View.VISIBLE else View.GONE
         val on = WebService.running
         fabWeb.setBackgroundResource(if (on) R.drawable.fab_bg_on else R.drawable.fab_bg)
         fabWeb.setImageResource(if (on) R.drawable.ic_fab_web_on else R.drawable.ic_fab_web_off)
@@ -494,6 +562,8 @@ class MainActivity : AppCompatActivity() {
             app.index.files.ui.viewer.ViewerFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             app.index.files.ui.doc.DocViewerFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             app.index.files.ui.video.VideoFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
+            app.index.files.ui.audio.AudioFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
+            app.index.files.ui.audio.MusicHomeFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             val top = supportFragmentManager.findFragmentById(R.id.content)
             if ((top as? KeyTarget)?.onKey(event) == true) return true
             val typing = currentFocus is EditText
@@ -555,6 +625,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         onThemeClock()
+        attachAudio()
         Preload.appShown()
         AppLock.onShown(this)
         // Tempo fora do app esgotado: pastas protegidas voltam a se ocultar.
@@ -574,10 +645,16 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        app.index.files.data.dl.Downloads.DownloadsUiHook.front = this
         if (promptPending && lockView?.visibility == View.VISIBLE) {
             promptPending = false
             autoPrompt()
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (app.index.files.data.dl.Downloads.DownloadsUiHook.front === this) app.index.files.data.dl.Downloads.DownloadsUiHook.front = null
     }
 
     override fun onStop() {
@@ -641,6 +718,7 @@ class MainActivity : AppCompatActivity() {
         OpRunner.setLocked(true) // a janela de progresso não pode aparecer por cima do bloqueio
         mainUi.visibility = View.INVISIBLE
         findViewById<View>(R.id.viewer_host).visibility = View.INVISIBLE
+        findViewById<View>(R.id.music_host).visibility = View.INVISIBLE
         v.visibility = View.VISIBLE
         // Recoloca o callback por último: tem prioridade sobre os dos fragments.
         lockBack.remove()
@@ -665,6 +743,7 @@ class MainActivity : AppCompatActivity() {
         v.visibility = View.GONE
         mainUi.visibility = View.VISIBLE
         findViewById<View>(R.id.viewer_host).visibility = View.VISIBLE
+        findViewById<View>(R.id.music_host).visibility = View.VISIBLE
         lockBack.isEnabled = false
         if (homePending && !supportFragmentManager.isStateSaved) {
             homePending = false
@@ -827,6 +906,9 @@ class MainActivity : AppCompatActivity() {
             supportFragmentManager.findFragmentById(R.id.content).let { it !is SettingsFragment && it !is SettingsHomeFragment }
         menu.findItem(R.id.action_manage).isVisible = top
         menu.findItem(R.id.action_web).isVisible = top
+        menu.findItem(R.id.action_downloads).isVisible =
+            supportFragmentManager.findFragmentById(R.id.content) !is DownloadsFragment
+        menu.findItem(R.id.action_music).isVisible = top && Prefs.get(this).internalAudio
         // Id próprio: o navegador tem o seu "action_search" (com escopo da pasta atual).
         menu.findItem(R.id.action_search_all).isVisible = top
         // Indicador discreto da pré-carga (rodando ou com miniaturas extras na RAM).
@@ -838,6 +920,8 @@ class MainActivity : AppCompatActivity() {
         R.id.action_settings -> { push(SettingsHomeFragment()); true }
         R.id.action_manage -> { push(ManageFoldersFragment()); true }
         R.id.action_web -> { push(WebFragment()); true }
+        R.id.action_downloads -> { openDownloadManager(); true }
+        R.id.action_music -> { openMusicHome(); true }
         R.id.action_search_all -> { push(SearchFragment.newInstance()); true }
         R.id.action_protected -> { openVaultList(); true }
         R.id.action_preload_status -> { PreloadUi.showStatus(this); true }
@@ -847,6 +931,42 @@ class MainActivity : AppCompatActivity() {
     override fun onSupportNavigateUp(): Boolean {
         onBackPressedDispatcher.onBackPressed()
         return true
+    }
+
+    /** Gerenciador de downloads; [openId] abre um download pronto (toque na notificação). */
+    fun openDownloadManager(openId: Long = 0, folder: Boolean = false, add: String = "", addUri: Uri? = null) {
+        if (isFinishing || supportFragmentManager.isStateSaved) return
+        if (lockView?.visibility == View.VISIBLE) return
+        push(DownloadsFragment.newInstance(openId, folder, add, addUri))
+    }
+
+    /** Notificação de download ou link magnet / .torrent aberto de outro app. */
+    private fun readDownloadIntent(i: Intent?): Boolean {
+        i ?: return false
+        val open = i.getLongExtra(app.index.files.data.dl.DownloadService.EXTRA_OPEN, 0L)
+        val show = i.hasExtra(app.index.files.data.dl.DownloadService.EXTRA_SHOW)
+        i.removeExtra(app.index.files.data.dl.DownloadService.EXTRA_OPEN)
+        i.removeExtra(app.index.files.data.dl.DownloadService.EXTRA_SHOW)
+        if (open > 0) {
+            Bg.main.post { openDownloadManager(open) }
+            return true
+        }
+        if (show) {
+            Bg.main.post { if (supportFragmentManager.findFragmentById(R.id.content) !is DownloadsFragment) openDownloadManager() }
+            return true
+        }
+        if (i.action == Intent.ACTION_VIEW) {
+            val data = i.data ?: return false
+            if (data.scheme.equals("magnet", true)) {
+                Bg.main.post { openDownloadManager(add = data.toString()) }
+                return true
+            }
+            if (data.scheme == "content" || data.scheme == "file") {
+                Bg.main.post { openDownloadManager(addUri = data) }
+                return true
+            }
+        }
+        return false
     }
 
     fun push(f: Fragment) {
@@ -994,7 +1114,40 @@ class MainActivity : AppCompatActivity() {
         }) { res ->
             val (r, sub) = res.getOrNull() ?: return@run
             if (isFinishing || supportFragmentManager.isStateSaved) return@run
+            // Aberto pela notificação de download: a lista de downloads fica na frente.
+            if (supportFragmentManager.findFragmentById(R.id.content) is DownloadsFragment) return@run
             val f = if (sub) {
+                BrowserFragment.newInstance(r.id, ArrayList(ids), ArrayList(names))
+            } else {
+                BrowserFragment.newInstance(r.id)
+            }
+            push(f)
+        }
+    }
+
+    /**
+     * Atalho "Galeria": abre a pasta da galeria por cima da lista de pastas. Pasta removida,
+     * indisponível ou protegida: fica na lista, com aviso.
+     */
+    private fun openGallery() {
+        val p = Prefs.get(this)
+        val id = p.galleryRoot
+        if (id == 0L) return
+        val ids = p.galleryIds
+        val names = p.galleryNames
+        val app = applicationContext
+        Bg.run({
+            Roots.get(app, id)?.takeIf { r ->
+                Roots.checkAvailable(app, r) && !Vault.isHiddenRoot(app, r) && ids.none { Vault.isHidden(app, r.id, it) }
+            }
+        }) { res ->
+            if (isFinishing || supportFragmentManager.isStateSaved) return@run
+            val r = res.getOrNull()
+            if (r == null) {
+                Toast.makeText(this, R.string.shortcut_gallery_missing, Toast.LENGTH_LONG).show()
+                return@run
+            }
+            val f = if (ids.size > 1 && ids.size == names.size) {
                 BrowserFragment.newInstance(r.id, ArrayList(ids), ArrayList(names))
             } else {
                 BrowserFragment.newInstance(r.id)
@@ -1053,7 +1206,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun finishConnect(r: AuthorizationResult) {
         val app = applicationContext
-        Bg.run({ DriveAuth.onAuthorized(app, r) }) { res ->
+        Bg.quiet({ DriveAuth.onAuthorized(app, r) }) { res ->
             res.onSuccess {
                 val email = Prefs.get(app).driveEmail
                 if (email != null) Toast.makeText(app, getString(R.string.drive_connected_as, email), Toast.LENGTH_SHORT).show()
@@ -1109,7 +1262,7 @@ class MainActivity : AppCompatActivity() {
         val app = applicationContext
         val replace = replaceRootId
         replaceRootId = -1L
-        Bg.run({
+        Bg.quiet({
             if (replace >= 0) {
                 Roots.replaceUri(app, replace, tree)
                 replace
@@ -1143,6 +1296,8 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_RECENT = "app.index.files.action.RECENT"
         const val ACTION_SCAN = "app.index.files.action.SCAN"
         const val ACTION_WEB = "app.index.files.action.WEB"
+        const val ACTION_PLAYER = "app.index.files.action.PLAYER"
+        const val ACTION_MUSIC = "app.index.files.action.MUSIC"
         private const val TWO_PANE_DP = 840
         private const val LAN_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
         private const val DL_OPEN = 0

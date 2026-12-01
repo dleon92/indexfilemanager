@@ -20,8 +20,8 @@ object FileOpener {
         if (src.needsDownload(item)) {
             Toast.makeText(app, app.getString(R.string.drive_downloading, item.name), Toast.LENGTH_SHORT).show()
         }
-        Bg.run({ src.openIntent(item) }) { res ->
-            val act = f.activity ?: return@run
+        Bg.quiet({ src.openIntent(item) }) { res ->
+            val act = f.activity ?: return@quiet
             res.onSuccess { intent ->
                 try {
                     // "Abrir com...": lista própria (a do sistema lia o arquivo antes de aparecer).

@@ -54,7 +54,11 @@ import kotlin.math.abs
  */
 class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget {
 
-    private class Session(val item: FileItem, val source: FileSource, val uri: Uri, val subs: List<MediaItem.SubtitleConfiguration>)
+    /** [parentId]: pasta do vídeo (null = não dá para salvar legenda ali); [siblings]: o que há nela. */
+    private class Session(
+        val item: FileItem, val source: FileSource, val uri: Uri, val subs: List<MediaItem.SubtitleConfiguration>,
+        val parentId: String?, val siblings: List<FileItem>,
+    )
 
     private var session: Session? = null
     private var player: ExoPlayer? = null
@@ -75,6 +79,11 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
     private lateinit var badge: TextView
     private lateinit var loading: ProgressBar
     private lateinit var prefs: Prefs
+    private lateinit var subSync: View
+    private lateinit var subOffset: TextView
+    private var renderers: SubSyncRenderersFactory? = null
+    /** Ajuste da legenda em ms: positivo = aparece antes, negativo = depois. */
+    private var subShiftMs = 0
 
     private var controlsShown = true
     private var fast = false
@@ -128,9 +137,18 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
         subsBtn.visibility = View.GONE
 
         view.findViewById<View>(R.id.video_back).setOnClickListener { close() }
+        app.index.files.ui.ScreenRotate.bind(view.findViewById(R.id.video_rotate), this, { activity }) { scheduleHide() }
         playBtn.setOnClickListener { togglePlay() }
         audioBtn.setOnClickListener { chooseTrack(C.TRACK_TYPE_AUDIO) }
         subsBtn.setOnClickListener { chooseTrack(C.TRACK_TYPE_TEXT) }
+        subSync = view.findViewById(R.id.video_subsync)
+        subOffset = view.findViewById(R.id.video_sub_offset)
+        view.findViewById<View>(R.id.video_sub_earlier_big).setOnClickListener { shiftSubs(500) }
+        view.findViewById<View>(R.id.video_sub_earlier).setOnClickListener { shiftSubs(100) }
+        view.findViewById<View>(R.id.video_sub_later).setOnClickListener { shiftSubs(-100) }
+        view.findViewById<View>(R.id.video_sub_later_big).setOnClickListener { shiftSubs(-500) }
+        subOffset.setOnClickListener { shiftSubs(-subShiftMs) }
+        renderSubShift()
         seek.listener = scrubListener
         setupGestures()
 
@@ -157,6 +175,15 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
         view.requestFocus()
 
         startPlayer(s, view.findViewById(R.id.video_surface))
+        view.findViewById<View>(R.id.video_thumb).apply {
+            // Pasta protegida: a miniatura escolhida ficaria sem cifra; lá não há a opção.
+            if (s.source is app.index.files.data.VaultSource) {
+                visibility = View.GONE
+            } else {
+                setOnClickListener { useFrameAsThumb() }
+                setOnLongClickListener { resetThumb(); true }
+            }
+        }
         setControls(true)
         root.post(tick)
     }
@@ -164,13 +191,21 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
     private fun startPlayer(s: Session, surface: SurfaceView) {
         val ctx = requireContext()
         // Sem decodificador por hardware para o formato: tenta o próximo (inclusive o de software).
-        val renderers = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)
-        val p = ExoPlayer.Builder(ctx, renderers).build()
+        val rf = SubSyncRenderersFactory(ctx).also { it.shiftUs = subShiftMs * 1000L }
+        rf.setEnableDecoderFallback(true)
+        renderers = rf
+        val p = ExoPlayer.Builder(ctx, rf).build()
         p.setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
             true,
         )
         p.setHandleAudioBecomingNoisy(true) // fone desconectado: pausa
+        // Legenda liga sozinha: português (pt-BR, depois pt), senão inglês; sem nenhuma das duas,
+        // uma sem idioma (ex.: "Filme.srt" ao lado do vídeo). O botão de legenda continua mandando.
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguages("pt-BR", "pt", "en")
+            .setSelectUndeterminedTextLanguage(true)
+            .build()
         p.setVideoSurfaceView(surface)
         p.addListener(playerListener)
         p.setMediaItem(MediaItem.Builder().setUri(s.uri).setSubtitleConfigurations(s.subs).build())
@@ -201,7 +236,10 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
 
         override fun onTracksChanged(tracks: Tracks) {
             audioBtn.visibility = if (count(tracks, C.TRACK_TYPE_AUDIO) > 1) View.VISIBLE else View.GONE
-            subsBtn.visibility = if (count(tracks, C.TRACK_TYPE_TEXT) > 0) View.VISIBLE else View.GONE
+            subsBtn.visibility = if (count(tracks, C.TRACK_TYPE_TEXT) > 0 || canSearchSubs()) View.VISIBLE else View.GONE
+            // Botões de sincronia só com uma legenda ligada.
+            val subsOn = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
+            subSync.visibility = if (subsOn) View.VISIBLE else View.GONE
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -252,6 +290,76 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
         val ctl = WindowCompat.getInsetsController(win, win.decorView)
         if (show) ctl.show(WindowInsetsCompat.Type.systemBars()) else ctl.hide(WindowInsetsCompat.Type.systemBars())
         if (show) scheduleHide()
+    }
+
+    /**
+     * "Usar este quadro como miniatura": copia o que está na tela (PixelCopy da SurfaceView) e
+     * guarda como a miniatura deste vídeo ([app.index.files.thumbs.CustomThumbs]).
+     */
+    private fun useFrameAsThumb() {
+        val s = session ?: return
+        val surface = view?.findViewById<SurfaceView>(R.id.video_surface) ?: return
+        scheduleHide()
+        if (surface.width <= 0 || surface.height <= 0 || player?.videoSize?.width == 0) {
+            toast(R.string.video_thumb_failed)
+            return
+        }
+        val max = app.index.files.thumbs.ThumbnailManager.MAX_SIDE_XL.toFloat()
+        val k = minOf(1f, max / maxOf(surface.width, surface.height))
+        val bmp = android.graphics.Bitmap.createBitmap(
+            maxOf(1, (surface.width * k).toInt()), maxOf(1, (surface.height * k).toInt()), android.graphics.Bitmap.Config.ARGB_8888,
+        )
+        val appCtx = requireContext().applicationContext
+        android.view.PixelCopy.request(surface, bmp, { result ->
+            if (result != android.view.PixelCopy.SUCCESS) {
+                bmp.recycle()
+                if (view != null) toast(R.string.video_thumb_failed)
+                return@request
+            }
+            app.index.files.Bg.quiet({ app.index.files.thumbs.CustomThumbs.save(appCtx, s.source, s.item, bmp) }) { res ->
+                bmp.recycle()
+                android.widget.Toast.makeText(appCtx, if (res.isSuccess) R.string.video_thumb_saved else R.string.video_thumb_failed,
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }, android.os.Handler(android.os.Looper.getMainLooper()))
+    }
+
+    /** Segurar o botão: volta à miniatura automática (se havia uma escolhida). */
+    private fun resetThumb() {
+        val s = session ?: return
+        val appCtx = requireContext().applicationContext
+        if (!app.index.files.thumbs.CustomThumbs.has(appCtx, s.source, s.item)) {
+            toast(R.string.video_thumb_hint)
+            return
+        }
+        AlertDialog.Builder(requireContext())
+            .setMessage(R.string.video_thumb_reset_q)
+            .setPositiveButton(R.string.video_thumb_reset) { _, _ ->
+                app.index.files.Bg.quiet({ app.index.files.thumbs.CustomThumbs.clear(appCtx, s.source, s.item) }) {
+                    android.widget.Toast.makeText(appCtx, R.string.video_thumb_reset_done, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun toast(res: Int) = android.widget.Toast.makeText(requireContext(), res, android.widget.Toast.LENGTH_SHORT).show()
+
+    /** Adianta (+) ou atrasa (-) a legenda na hora, com o vídeo tocando. */
+    private fun shiftSubs(deltaMs: Int) {
+        subShiftMs = (subShiftMs + deltaMs).coerceIn(-SUB_SHIFT_MAX_MS, SUB_SHIFT_MAX_MS)
+        renderers?.shiftUs = subShiftMs * 1000L
+        renderSubShift()
+        scheduleHide()
+    }
+
+    private fun renderSubShift() {
+        val secs = String.format(Locale("pt", "BR"), "%.1f", abs(subShiftMs) / 1000.0)
+        subOffset.text = when {
+            subShiftMs > 0 -> getString(R.string.video_sub_ahead, secs)
+            subShiftMs < 0 -> getString(R.string.video_sub_behind, secs)
+            else -> getString(R.string.video_sub_in_sync)
+        }
     }
 
     private fun scheduleHide() {
@@ -394,10 +502,19 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
             }
         }
         if (type == C.TRACK_TYPE_TEXT && checked < 0) checked = 0
+        // Última linha do menu de legenda: buscar na internet (igual ao toque longo na pasta).
+        val search = type == C.TRACK_TYPE_TEXT && canSearchSubs()
+        val searchAt = labels.size
+        if (search) labels.add(getString(R.string.video_subs_search))
         root.removeCallbacks(autoHide)
         AlertDialog.Builder(requireContext())
             .setTitle(if (type == C.TRACK_TYPE_AUDIO) R.string.video_audio_track else R.string.video_subtitle_track)
             .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
+                if (search && which == searchAt) {
+                    d.dismiss()
+                    searchSubs()
+                    return@setSingleChoiceItems
+                }
                 val b = p.trackSelectionParameters.buildUpon()
                 val c = if (type == C.TRACK_TYPE_TEXT) choices.getOrNull(which - 1) else choices.getOrNull(which)
                 if (c == null) {
@@ -411,6 +528,36 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
             }
             .setOnDismissListener { scheduleHide() }
             .show()
+    }
+
+    private fun canSearchSubs() = session?.let { it.parentId != null && it.source !is app.index.files.data.VaultSource } == true
+
+    /** "Buscar legenda…" no player: lista do OpenSubtitles; a escolhida entra e liga sem parar o vídeo. */
+    private fun searchSubs() {
+        val s = session ?: return
+        val parent = s.parentId ?: return
+        SubtitleSearch.start(this, s.source, parent, s.item, s.siblings) { saved -> addSubtitle(saved) }
+    }
+
+    /** Põe a legenda recém-baixada no vídeo (mesma posição) e liga ela. */
+    private fun addSubtitle(saved: FileItem) {
+        val s = session ?: return
+        val p = player ?: return
+        if (view == null) return
+        val add = subtitlesFor(s.item, s.source, listOf(saved))
+        val next = Session(s.item, s.source, s.uri, s.subs + add, s.parentId, s.siblings + saved)
+        session = next
+        val pos = p.currentPosition
+        val resume = p.playWhenReady
+        p.setMediaItem(MediaItem.Builder().setUri(next.uri).setSubtitleConfigurations(next.subs).build(), pos)
+        p.prepare()
+        val lang = add.firstOrNull()?.language
+        val b = p.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+        if (lang != null) b.setPreferredTextLanguages(*(listOf(lang) + listOf("pt-BR", "pt", "en").filter { it != lang }).toTypedArray())
+        p.trackSelectionParameters = b.build()
+        p.playWhenReady = resume
     }
 
     /** "Português · 5.1 · AC-3", "Inglês · SRT", "Faixa 2". */
@@ -477,6 +624,7 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
 
     override fun onDestroyView() {
         super.onDestroyView()
+        app.index.files.ui.ScreenRotate.restore(activity, this)
         cleanup()
     }
 
@@ -509,6 +657,8 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
 
     companion object {
         private const val TAG = "video"
+        /** Ajuste máximo da legenda (cada lado). */
+        private const val SUB_SHIFT_MAX_MS = 60_000
         private var pending: Session? = null
 
         private val SUB_MIME = mapOf(
@@ -523,12 +673,12 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
          * Abre [item] no player. [siblings]: os outros itens da pasta (para achar legendas com o
          * mesmo nome). false = não dá para tocar aqui (ex.: Drive sem tamanho): quem chama abre fora.
          */
-        fun open(act: FragmentActivity, item: FileItem, source: FileSource, siblings: List<FileItem>): Boolean {
+        fun open(act: FragmentActivity, item: FileItem, source: FileSource, siblings: List<FileItem>, parentId: String? = null): Boolean {
             val fm = act.supportFragmentManager
             if (fm.isStateSaved) return false
             if (fm.findFragmentByTag(TAG) != null) return true
             val uri = uriFor(item, source) ?: return false
-            pending = Session(item, source, uri, subtitlesFor(item, source, siblings))
+            pending = Session(item, source, uri, subtitlesFor(item, source, siblings), parentId, siblings.toList())
             fm.beginTransaction().replace(R.id.viewer_host, VideoFragment(), TAG).commit()
             return true
         }

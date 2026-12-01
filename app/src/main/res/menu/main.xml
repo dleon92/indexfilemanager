@@ -14,12 +14,20 @@
         android:title="@string/search"
         app:showAsAction="always" />
     <item
+        android:id="@+id/action_music"
+        android:title="@string/music_home"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_manage"
         android:title="@string/manage_folders"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_protected"
         android:title="@string/protected_folders"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_downloads"
+        android:title="@string/dl_menu"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_web"

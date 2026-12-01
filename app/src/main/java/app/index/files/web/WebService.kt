@@ -71,7 +71,7 @@ class WebService : Service() {
             }
             lastActivity = SystemClock.elapsedRealtime()
             acquireLocks()
-            mdns = MdnsResponder().also { m -> Bg.run({ m.start() }) {} }
+            mdns = MdnsResponder().also { m -> Bg.quiet({ m.start() }) {} }
             running = true
             error = false
             notifyListeners()
@@ -91,7 +91,7 @@ class WebService : Service() {
         Bg.main.removeCallbacks(idleCheck)
         server?.stop()
         server = null
-        mdns?.let { m -> Bg.run({ m.stop() }) {} }
+        mdns?.let { m -> Bg.quiet({ m.stop() }) {} }
         mdns = null
         runCatching { multicastLock?.takeIf { it.isHeld }?.release() }
         runCatching { wifiLock?.takeIf { it.isHeld }?.release() }

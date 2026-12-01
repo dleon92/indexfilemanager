@@ -36,6 +36,11 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getString("web_password", null)
         set(v) = sp.edit().putString("web_password", v).apply()
 
+    /** Chave de API do OpenSubtitles (buscar legenda de vídeo); vazia = busca desligada. */
+    var openSubtitlesKey: String
+        get() = sp.getString("opensubtitles_key", null).orEmpty()
+        set(v) = sp.edit().putString("opensubtitles_key", v.trim()).apply()
+
     /** Porta preferida do acesso pelo computador (se ocupada, tenta as seguintes). */
     var webPort: Int
         get() = sp.getInt("web_port", 8080)
@@ -147,6 +152,32 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean("internal_player", true)
         set(v) = sp.edit().putBoolean("internal_player", v).apply()
 
+    /** Músicas no player do app (falso: app externo, como antes). */
+    var internalAudio: Boolean
+        get() = sp.getBoolean("internal_audio", true)
+        set(v) = sp.edit().putBoolean("internal_audio", v).apply()
+
+    /**
+     * Player de áudio: depois de tocar, renomeia o arquivo pelas tags no formato
+     * "Artista - Música (observações, part. convidados)".
+     */
+    var audioRenameByTags: Boolean
+        get() = sp.getBoolean("audio_rename_tags", true)
+        set(v) = sp.edit().putBoolean("audio_rename_tags", v).apply()
+
+    /** Página de músicas: fotos, capas e textos de fontes públicas (Deezer, Wikipédia). */
+    var musicWeb: Boolean
+        get() = sp.getBoolean("music_web", true)
+        set(v) = sp.edit().putBoolean("music_web", v).apply()
+
+    /** Player de áudio: Player.REPEAT_MODE_OFF / _ONE / _ALL e modo aleatório. */
+    var audioRepeat: Int
+        get() = sp.getInt("audio_repeat", 0)
+        set(v) = sp.edit().putInt("audio_repeat", v).apply()
+    var audioShuffle: Boolean
+        get() = sp.getBoolean("audio_shuffle", false)
+        set(v) = sp.edit().putBoolean("audio_shuffle", v).apply()
+
     /** Segundos que dois toques avançam (direita) e voltam (esquerda) no player. */
     var seekForwardSec: Int
         get() = sp.getInt("seek_forward", 10)
@@ -204,6 +235,23 @@ class Prefs private constructor(private val sp: SharedPreferences) {
             .apply()
     }
 
+    /**
+     * Pasta da galeria (Configurações): raiz e caminho desde a raiz (ids e nomes). 0 = não
+     * definida; enquanto não houver, o atalho "Galeria" do ícone do app não existe.
+     */
+    val galleryRoot: Long get() = sp.getLong("gallery_root", 0L)
+    val galleryIds: List<String>
+        get() = sp.getString("gallery_ids", null)?.split(SEP)?.filter { it.isNotEmpty() } ?: emptyList()
+    val galleryNames: List<String>
+        get() = sp.getString("gallery_names", null)?.split(SEP)?.filter { it.isNotEmpty() } ?: emptyList()
+
+    fun setGallery(root: Long, ids: List<String> = emptyList(), names: List<String> = emptyList()) {
+        sp.edit().putLong("gallery_root", root)
+            .putString("gallery_ids", ids.joinToString(SEP))
+            .putString("gallery_names", names.joinToString(SEP))
+            .apply()
+    }
+
     /** Visualizadores de imagem do "Abrir com..." (vazio = todos). */
     var openWithImageApps: Set<String>
         get() = sp.getStringSet("open_with_image_apps", null)?.toSet() ?: emptySet()
@@ -239,6 +287,21 @@ class Prefs private constructor(private val sp: SharedPreferences) {
     var randomSubfolders: Boolean
         get() = sp.getBoolean("random_subfolders", false)
         set(v) = sp.edit().putBoolean("random_subfolders", v).apply()
+
+    /** Drive offline: só baixa em rede sem cobrança por uso (Wi-Fi). */
+    var driveOfflineWifiOnly: Boolean
+        get() = sp.getBoolean("drive_offline_wifi", false)
+        set(v) = sp.edit().putBoolean("drive_offline_wifi", v).apply()
+
+    /** Última sincronização completa do Drive offline. */
+    /** Marcações offline pausadas no gerenciador de downloads (não baixam até retomar). */
+    var driveOfflinePaused: Set<String>
+        get() = sp.getStringSet("drive_offline_paused", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("drive_offline_paused", HashSet(v)).apply()
+
+    var driveOfflineSyncedAt: Long
+        get() = sp.getLong("drive_offline_synced", 0L)
+        set(v) = sp.edit().putLong("drive_offline_synced", v).apply()
 
     /** Padrão global; cada pasta pode ter o seu (AppDb.folderSort). */
     fun defaultSort() = SortSpec(sortBy, sortAsc, foldersFirst)

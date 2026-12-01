@@ -73,7 +73,7 @@
 
         </LinearLayout>
 
-        <!-- ===== Navegação ===== -->
+        <!-- ===== Gerenciador de arquivos: navegação ===== -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -140,15 +140,39 @@
             style="@style/IndexRow"
             android:text="@string/show_hidden" />
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/internal_viewer"
-            style="@style/IndexRow"
-            android:text="@string/internal_viewer" />
+        </LinearLayout>
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/internal_docs"
-            style="@style/IndexRow"
-            android:text="@string/internal_docs" />
+        <!-- ===== Gerenciador de arquivos: compartilhar ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:tag="section_share">
+        <View android:tag="divider" style="@style/IndexDivider" />
+
+        <TextView
+            style="@style/IndexSectionHeader"
+            android:tag="header"
+            android:text="@string/section_share" />
+
+        <include
+            android:id="@+id/row_share_apps"
+            layout="@layout/row_setting" />
+
+        </LinearLayout>
+
+        <!-- ===== iCinema: player de vídeo ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:tag="section_video">
+        <View android:tag="divider" style="@style/IndexDivider" />
+
+        <TextView
+            style="@style/IndexSectionHeader"
+            android:tag="header"
+            android:text="@string/section_video" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/internal_player"
@@ -163,31 +187,116 @@
             android:id="@+id/row_seek_back"
             layout="@layout/row_setting" />
 
+        <include
+            android:id="@+id/row_players"
+            layout="@layout/row_setting" />
+
         </LinearLayout>
 
-        <!-- ===== Abrir e compartilhar ===== -->
+        <!-- ===== iCinema: legendas ===== -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:tag="section_open_share">
+            android:tag="section_subtitles">
         <View android:tag="divider" style="@style/IndexDivider" />
 
         <TextView
             style="@style/IndexSectionHeader"
             android:tag="header"
-            android:text="@string/section_open_share" />
+            android:text="@string/section_subtitles" />
 
         <include
-            android:id="@+id/row_players"
+            android:id="@+id/row_opensubtitles_key"
+            layout="@layout/row_setting" />
+
+        </LinearLayout>
+
+        <!-- ===== iVibes: músicas ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:tag="section_music">
+        <View android:tag="divider" style="@style/IndexDivider" />
+
+        <TextView
+            style="@style/IndexSectionHeader"
+            android:tag="header"
+            android:text="@string/section_music" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/internal_audio"
+            style="@style/IndexRow"
+            android:text="@string/internal_audio" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/audio_rename_tags"
+            style="@style/IndexRow"
+            android:text="@string/audio_rename_tags" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/music_web"
+            style="@style/IndexRow"
+            android:text="@string/music_web_title" />
+
+        <TextView
+            android:id="@+id/music_web_clear"
+            style="@style/IndexRow"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:text="@string/music_web_clear" />
+
+        </LinearLayout>
+
+        <!-- ===== iPhoto: fotos ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:tag="section_photos">
+        <View android:tag="divider" style="@style/IndexDivider" />
+
+        <TextView
+            style="@style/IndexSectionHeader"
+            android:tag="header"
+            android:text="@string/section_photos" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/internal_viewer"
+            style="@style/IndexRow"
+            android:text="@string/internal_viewer" />
+
+        <include
+            android:id="@+id/row_gallery_folder"
             layout="@layout/row_setting" />
 
         <include
             android:id="@+id/row_image_viewers"
             layout="@layout/row_setting" />
 
+        </LinearLayout>
+
+        <!-- ===== iDocuments: documentos ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:tag="section_docs">
+        <View android:tag="divider" style="@style/IndexDivider" />
+
+        <TextView
+            style="@style/IndexSectionHeader"
+            android:tag="header"
+            android:text="@string/section_docs" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/internal_docs"
+            style="@style/IndexRow"
+            android:text="@string/internal_docs" />
+
         <include
-            android:id="@+id/row_share_apps"
+            android:id="@+id/row_pdf_passwords"
             layout="@layout/row_setting" />
 
         </LinearLayout>
@@ -231,6 +340,15 @@
         <include
             android:id="@+id/row_drive_open"
             layout="@layout/row_setting" />
+
+        <include
+            android:id="@+id/row_drive_offline"
+            layout="@layout/row_setting" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/drive_offline_wifi"
+            style="@style/IndexRow"
+            android:text="@string/offline_wifi_only" />
 
         </LinearLayout>
 
@@ -362,10 +480,6 @@
                 style="@style/IndexRow"
                 android:text="@string/lock_secure" />
         </LinearLayout>
-
-        <include
-            android:id="@+id/row_pdf_passwords"
-            layout="@layout/row_setting" />
 
         </LinearLayout>
 

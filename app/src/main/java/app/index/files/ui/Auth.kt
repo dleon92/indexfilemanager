@@ -258,7 +258,7 @@ class Auth(private val activity: MainActivity) {
                 val pw = a.toCharArray()
                 input.text.clear()
                 confirm.text.clear()
-                Bg.run({ save(pw, k) }) { r ->
+                Bg.quiet({ save(pw, k) }) { r ->
                     d.dismiss()
                     if (r.isFailure) {
                         Toast.makeText(app, R.string.lock_save_failed, Toast.LENGTH_LONG).show()

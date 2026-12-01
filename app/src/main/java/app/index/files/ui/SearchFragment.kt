@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.index.files.Bg
 import app.index.files.R
+import app.index.files.data.music.inAudioPlayer
 import app.index.files.data.FileItem
 import app.index.files.data.FileSource
 import app.index.files.data.Indexer
@@ -375,8 +376,8 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
         )
         val app = requireContext().applicationContext
         val v = vault
-        Bg.run({ if (v != null) VaultIndex.search(app, v, q.text, q.filter, q.showHidden, q.spec) else Search.run(app, q) }) { res ->
-            if (g != gen || view == null) return@run
+        Bg.quiet({ if (v != null) VaultIndex.search(app, v, q.text, q.filter, q.showHidden, q.spec) else Search.run(app, q) }) { res ->
+            if (g != gen || view == null) return@quiet
             res.onSuccess { r ->
                 lastQuery = q
                 lastItems = r.items
@@ -454,8 +455,20 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
                 return
             }
         }
+        // Músicas: as da busca vão para a fila, cada uma da sua pasta.
+        if (item.inAudioPlayer && prefs.internalAudio && vault == null) {
+            val audios = adapter.items.filter { it.inAudioPlayer }
+            val start = audios.indexOfFirst { it === item }.coerceAtLeast(0)
+            app.index.files.audio.AudioPlayer.play(
+                requireContext(),
+                audios.map { app.index.files.data.music.QueueEntry(app.index.files.data.music.Track.of(it.rootId, it)) },
+                start,
+            )
+            app.index.files.ui.audio.AudioFragment.open(requireActivity())
+            return
+        }
         if (item.inPlayer && prefs.internalPlayer &&
-            app.index.files.ui.video.VideoFragment.open(requireActivity(), item, sourceFor(item), emptyList())
+            app.index.files.ui.video.VideoFragment.open(requireActivity(), item, sourceFor(item), emptyList(), item.parentId.ifEmpty { null })
         ) return
         if (prefs.internalDocs && app.index.files.ui.doc.DocViewerFragment.open(requireActivity(), item, sourceFor(item))) return
         FileOpener.open(this, sourceFor(item), item)

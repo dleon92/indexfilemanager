@@ -1,5 +1,6 @@
 package app.index.files.data.drive
 
+import app.index.files.data.dl.Transfers
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -29,15 +30,16 @@ open class DriveSource(ctx: Context) : FileSource {
     override val cacheTag: String = "drive"
 
     /** Miniatura pronta do próprio Drive (=s256), sem baixar o arquivo. */
-    override fun loadThumbnail(item: FileItem, maxSide: Int, signal: CancellationSignal?): Bitmap? {
-        item.thumbUrl?.let { link ->
-            // O link da listagem pode ter expirado: em caso de erro pede um novo.
-            runCatching { return decode(DriveApi.bytes(app, sized(link, maxSide)), maxSide) }
+    override fun loadThumbnail(item: FileItem, maxSide: Int, signal: CancellationSignal?): Bitmap? =
+        Transfers.track(Transfers.THUMB, item.name) { t ->
+            item.thumbUrl?.let { link ->
+                // O link da listagem pode ter expirado: em caso de erro pede um novo.
+                runCatching { return@track decode(DriveApi.bytes(app, sized(link, maxSide), t), maxSide) }
+            }
+            val fresh = DriveApi.thumbnailLink(app, item.id) ?: return@track null
+            item.thumbUrl = fresh
+            decode(DriveApi.bytes(app, sized(fresh, maxSide), t), maxSide)
         }
-        val fresh = DriveApi.thumbnailLink(app, item.id) ?: return null
-        item.thumbUrl = fresh
-        return decode(DriveApi.bytes(app, sized(fresh, maxSide)), maxSide)
-    }
 
     private fun sized(link: String, side: Int) =
         if (SIZE_SUFFIX.containsMatchIn(link)) link.replace(SIZE_SUFFIX, "=s$side") else link
@@ -59,9 +61,16 @@ open class DriveSource(ctx: Context) : FileSource {
         return if (m == Prefs.OPEN_STREAM && item.size <= 0) Prefs.OPEN_DOWNLOAD else m
     }
 
-    override fun needsDownload(item: FileItem) = modeFor(item) == Prefs.OPEN_DOWNLOAD
+    override fun needsDownload(item: FileItem) = DriveOffline.localFile(app, item) == null && modeFor(item) == Prefs.OPEN_DOWNLOAD
 
     override fun openIntent(item: FileItem): Intent {
+        // Mantido offline: abre a cópia do aparelho (sem rede).
+        DriveOffline.localFile(app, item)?.let { f ->
+            return Intent(Intent.ACTION_VIEW)
+                .setDataAndType(DriveOffline.shareUri(app, f), item.mime)
+                .putExtra("title", item.name)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
         when (modeFor(item)) {
             Prefs.OPEN_DRIVE -> return Intent(Intent.ACTION_VIEW, uriFor(item))
             Prefs.OPEN_STREAM -> return Intent(Intent.ACTION_VIEW)
@@ -80,6 +89,7 @@ open class DriveSource(ctx: Context) : FileSource {
      * players e lê o arquivo direto do Drive (nome e tamanho já vêm no link).
      */
     override fun shareUri(item: FileItem): Uri {
+        DriveOffline.localFile(app, item)?.let { return DriveOffline.shareUri(app, it) }
         StreamService.start(app) // mantém a rede viva enquanto o outro app lê
         return DriveStreamProvider.uriFor(app, item)
     }
@@ -92,7 +102,7 @@ open class DriveSource(ctx: Context) : FileSource {
         val fresh = target.exists() && target.length() == item.size && target.lastModified() >= item.modified
         if (!fresh) {
             target.parentFile?.mkdirs()
-            DriveApi.download(app, item.id, target)
+            Transfers.track(Transfers.OPEN, item.name, item.size) { t -> DriveApi.download(app, item.id, target, null, t) }
         }
         return FileProvider.getUriForFile(app, app.packageName + ".files", target)
     }
@@ -130,6 +140,7 @@ open class DriveSource(ctx: Context) : FileSource {
 
     override fun openRead(item: FileItem): InputStream {
         if (isGoogleDoc(item)) throw NotEditable("documento Google (não há arquivo para copiar)")
+        DriveOffline.localFile(app, item)?.let { return it.inputStream() }
         // Arquivo vazio: o Range daria 416.
         if (item.size == 0L) return java.io.ByteArrayInputStream(ByteArray(0))
         val c = DriveApi.openRange(app, item.id, 0)
@@ -147,7 +158,12 @@ open class DriveSource(ctx: Context) : FileSource {
     override fun write(
         parent: String, name: String, mime: String, size: Long, input: InputStream,
         cancelled: () -> Boolean, onBytes: (Long) -> Unit,
-    ): FileItem = DriveApi.upload(app, parent, name, mime, size, input, cancelled, onBytes)
+    ): FileItem = Transfers.track(Transfers.UPLOAD, name, size) { t ->
+        DriveApi.upload(app, parent, name, mime, size, input, cancelled) { sent ->
+            t.set(sent)
+            onBytes(sent)
+        }
+    }
 
     /** Arquivos baixados para abrir duram 24 h. */
     private fun trimOpenCache(dir: File) {

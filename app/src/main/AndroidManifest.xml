@@ -88,6 +88,10 @@
         android:theme="@style/Theme.Index">
 
         <activity
+            android:name=".ErrorActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+        <activity
             android:name=".ui.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true">
@@ -102,6 +106,20 @@
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- Gerenciador de downloads: links magnet e arquivos .torrent abertos de outros apps. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="magnet" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/x-bittorrent" />
             </intent-filter>
             <!-- Atalhos ao segurar o ícone: Recentes e Digitalizar documento. -->
             <meta-data
@@ -148,6 +166,37 @@
             </intent-filter>
         </activity>
 
+        <!-- Player de áudio para outros apps ("Abrir com" → Index): toca o áudio recebido e mostra
+             o player, sem o resto do app. Tarefa própria, como o leitor de documentos. -->
+        <activity
+            android:name=".ui.audio.AudioActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.index.files.audio">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/x-flac" />
+            </intent-filter>
+        </activity>
+
+        <!-- Player de áudio em segundo plano (Media3): notificação com controles, tela de bloqueio,
+             fones/Bluetooth e central do carro. Só o próprio app se conecta (não exportado). -->
+        <service
+            android:name=".audio.AudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
         <!-- Só para entregar ao app escolhido os arquivos do Drive baixados para abrir. -->
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -170,6 +219,18 @@
             android:name=".data.drive.StreamService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Downloads do "Manter offline" do Drive (só enquanto baixa). -->
+        <service
+            android:name=".data.drive.OfflineService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Gerenciador de downloads (só enquanto há downloads em andamento). -->
+        <service
+            android:name=".data.dl.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".data.TransferService"

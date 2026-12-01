@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="drive" path="drive_open/" />
+    <!-- Cópias "Manter offline" do Drive (armazenamento privado do app). -->
+    <files-path name="offline" path="drive_offline/" />
     <!-- Pastas lidas pelo caminho (Download com "Acesso a todos os arquivos"). -->
     <external-path name="ext" path="." />
 </paths>

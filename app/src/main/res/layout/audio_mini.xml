@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Barra do player de áudio no pé da tela do app (com fila): toque abre o player. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/audio_mini"
+    android:layout_width="match_parent"
+    android:layout_height="60dp"
+    android:background="?attr/idxToolbar"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:visibility="gone">
+
+    <ImageView
+        android:id="@+id/mini_cover"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/audio_cover_bg"
+        android:contentDescription="@string/audio_cover"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/mini_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textColor="?attr/idxText"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/mini_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textColor="?attr/idxTextSecondary"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/mini_play"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/video_play_pause"
+        android:src="@drawable/ic_play"
+        android:tint="?attr/idxText" />
+
+    <ImageButton
+        android:id="@+id/mini_next"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/audio_next"
+        android:src="@drawable/ic_skip_next"
+        android:tint="?attr/idxText" />
+
+    <ImageButton
+        android:id="@+id/mini_close"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/audio_stop"
+        android:src="@drawable/ic_close"
+        android:tint="?attr/idxTextSecondary"
+        android:tooltipText="@string/audio_stop" />
+</LinearLayout>

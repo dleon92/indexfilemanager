@@ -38,7 +38,9 @@ object Decode {
             }
         }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        // Só as dimensões: decodeStream devolve null de propósito (não é falha).
+        val first = cr.openInputStream(uri) ?: return null
+        first.use { BitmapFactory.decodeStream(it, null, bounds) }
         val longSide = max(bounds.outWidth, bounds.outHeight)
         if (longSide <= 0) return null
         var sample = 1

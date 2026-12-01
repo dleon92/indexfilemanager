@@ -154,7 +154,7 @@ class VaultUi(private val main: MainActivity) {
     }
 
     private fun doProtect(r: Root, ids: List<String>, names: List<String>, method: Int, rec: PasswordRec?, onDone: () -> Unit) {
-        Bg.run({ Protection.protect(app, r, ids, names, method, rec) }) { res ->
+        Bg.quiet({ Protection.protect(app, r, ids, names, method, rec) }) { res ->
             res.onSuccess {
                 Toast.makeText(app, R.string.vault_protected_done, Toast.LENGTH_LONG).show()
             }.onFailure {

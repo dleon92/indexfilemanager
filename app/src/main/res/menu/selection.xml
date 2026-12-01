@@ -47,6 +47,29 @@
         android:title="@string/select_all"
         app:showAsAction="ifRoom" />
 
+    <!-- Só músicas: playlist e fila do player de áudio. -->
+    <item
+        android:id="@+id/sel_playlist"
+        android:title="@string/audio_add_to_playlist"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/sel_enqueue"
+        android:title="@string/audio_enqueue"
+        app:showAsAction="never" />
+
+    <!-- Um vídeo: buscar legenda no OpenSubtitles e salvar na pasta. -->
+    <item
+        android:id="@+id/sel_find_subs"
+        android:title="@string/subs_search"
+        app:showAsAction="never" />
+
+    <!-- Drive: deixar baixado no aparelho (ou tirar). -->
+    <item
+        android:id="@+id/sel_offline"
+        android:title="@string/offline_keep"
+        app:showAsAction="never" />
+
     <item
         android:id="@+id/sel_protect"
         android:title="@string/vault_protect"

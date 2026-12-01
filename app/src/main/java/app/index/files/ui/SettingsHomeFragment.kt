@@ -50,12 +50,15 @@ class SettingsCategory(val key: String, val title: Int, val summary: Int, val se
         const val WEB = "web"
         val ALL = listOf(
             SettingsCategory("appearance", R.string.section_appearance, R.string.cat_appearance_sum, listOf("section_appearance")),
-            SettingsCategory("browsing", R.string.cat_browsing, R.string.cat_browsing_sum, listOf("section_browsing")),
-            SettingsCategory("open", R.string.section_open_share, R.string.cat_open_sum, listOf("section_open_share", "section_random")),
+            SettingsCategory("files", R.string.cat_files, R.string.cat_files_sum, listOf("section_browsing", "section_share", "section_random")),
             SettingsCategory("thumbs", R.string.section_thumbs, R.string.cat_thumbs_sum, listOf("section_thumbs", "section_preload")),
             SettingsCategory("drive", R.string.section_drive, R.string.cat_drive_sum, listOf("section_drive")),
+            SettingsCategory("video", R.string.cat_video, R.string.cat_video_sum, listOf("section_video", "section_subtitles")),
+            SettingsCategory("music", R.string.cat_music, R.string.cat_music_sum, listOf("section_music")),
+            SettingsCategory("photos", R.string.cat_photos, R.string.cat_photos_sum, listOf("section_photos")),
+            SettingsCategory("docs", R.string.cat_docs, R.string.cat_docs_sum, listOf("section_docs")),
+            SettingsCategory(WEB, R.string.cat_web, R.string.cat_web_sum, emptyList()),
             SettingsCategory("security", R.string.section_security, R.string.cat_security_sum, listOf("section_security")),
-            SettingsCategory(WEB, R.string.web_title, R.string.cat_web_sum, emptyList()),
             SettingsCategory("data", R.string.cat_data, R.string.cat_data_sum, listOf("section_data", "section_about")),
         )
 

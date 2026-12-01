@@ -20,8 +20,8 @@ object Share {
         val list = files.filter { !it.first.isDir }
         if (list.isEmpty()) return
         val app = f.requireContext().applicationContext
-        Bg.run({ list.map { (item, src) -> src.shareUri(item) } }) { res ->
-            val act = f.activity ?: return@run
+        Bg.quiet({ list.map { (item, src) -> src.shareUri(item) } }) { res ->
+            val act = f.activity ?: return@quiet
             res.onSuccess { uris -> OpenWith.pickShare(act, intentFor(list.map { it.first }, uris)) }
                 .onFailure { Toast.makeText(app, R.string.share_failed, Toast.LENGTH_SHORT).show() }
         }

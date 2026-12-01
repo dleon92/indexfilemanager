@@ -34,4 +34,15 @@
             android:targetClass="app.index.files.ui.MainActivity"
             android:targetPackage="app.index.files" />
     </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_music"
+        android:shortcutId="player"
+        android:shortcutLongLabel="@string/shortcut_player_long"
+        android:shortcutShortLabel="@string/shortcut_player">
+        <intent
+            android:action="app.index.files.action.MUSIC"
+            android:targetClass="app.index.files.ui.MainActivity"
+            android:targetPackage="app.index.files" />
+    </shortcut>
 </shortcuts>

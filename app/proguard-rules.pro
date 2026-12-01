@@ -16,3 +16,7 @@
     <init>();
     public java.util.List getComponents();
 }
+
+# libtorrent4j (gerenciador de downloads): a ponte SWIG chama as classes Java pelo nome, de C++.
+-keep class org.libtorrent4j.** { *; }
+-dontwarn org.libtorrent4j.**

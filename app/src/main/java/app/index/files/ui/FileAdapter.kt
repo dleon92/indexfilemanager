@@ -34,6 +34,29 @@ class FileAdapter(
     /** Modo de seleção (navegador): itens marcados aparecem com o véu de destaque. */
     var isSelected: ((FileItem) -> Boolean)? = null
 
+    /** Drive: item mantido offline (selo ao lado do nome). */
+    var isOffline: ((FileItem) -> Boolean)? = null
+
+    /** Drive: pasta mantida offline com parte do conteúdo ainda não baixada (selo vazado). */
+    var isOfflinePartial: ((FileItem) -> Boolean)? = null
+
+    /** Só redesenha os selos "offline" (sem rebind da thumb). */
+    @SuppressLint("NotifyDataSetChanged")
+    fun refreshOffline() = notifyItemRangeChanged(0, items.size, PAYLOAD_OFFLINE)
+
+    private fun markOffline(h: VH, item: FileItem) {
+        val on = isOffline?.invoke(item) == true
+        val badge = when {
+            !on -> 0
+            item.isDir && isOfflinePartial?.invoke(item) == true -> R.drawable.ic_offline_partial
+            else -> R.drawable.ic_offline_badge
+        }
+        if (h.offline == badge) return
+        h.offline = badge
+        h.name.setCompoundDrawablesRelativeWithIntrinsicBounds(badge, 0, 0, 0)
+        h.name.compoundDrawablePadding = if (on) (3 * h.name.resources.displayMetrics.density).toInt() else 0
+    }
+
     /** Só redesenha a marcação de seleção (sem rebind da thumb). */
     fun refreshSelection(position: Int) = notifyItemChanged(position, PAYLOAD_SELECTION)
 
@@ -116,8 +139,9 @@ class FileAdapter(
     }
 
     override fun onBindViewHolder(h: VH, position: Int, payloads: MutableList<Any>) {
-        if (payloads.isNotEmpty() && payloads.all { it === PAYLOAD_SELECTION }) {
-            markSelected(h, isSelected?.invoke(items[position]) == true)
+        if (payloads.isNotEmpty() && payloads.all { it === PAYLOAD_SELECTION || it === PAYLOAD_OFFLINE }) {
+            if (payloads.any { it === PAYLOAD_SELECTION }) markSelected(h, isSelected?.invoke(items[position]) == true)
+            if (payloads.any { it === PAYLOAD_OFFLINE }) markOffline(h, items[position])
             return
         }
         onBindViewHolder(h, position)
@@ -133,6 +157,7 @@ class FileAdapter(
         thumbs.bind(h.icon, it, sourceFor(it), iconFor(it.kind))
         h.icon.badge = it.kind == FileItem.KIND_VIDEO
         h.name.text = it.name
+        markOffline(h, it)
         val meta = h.meta ?: return
         val path = pathLabel
         meta.text = when {
@@ -155,12 +180,14 @@ class FileAdapter(
         val icon: ThumbView = v.findViewById(R.id.icon)
         val name: TextView = v.findViewById(R.id.name)
         val meta: TextView? = v.findViewById(R.id.meta)
+        var offline = 0
     }
 
     companion object {
         const val TYPE_LIST = 0
         const val TYPE_GRID = 1
         private val PAYLOAD_SELECTION = Any()
+        private val PAYLOAD_OFFLINE = Any()
 
         fun iconFor(kind: Int) = when (kind) {
             FileItem.KIND_DIR -> R.drawable.ic_folder
