@@ -65,6 +65,7 @@ object CrashGuard {
             if (t === Looper.getMainLooper().thread) {
                 // Escapou do laço protegido (raro): guarda para explicar na próxima abertura.
                 runCatching { save(e) }
+                DiagLog.error("FATAL (main thread)", e)
                 previous?.uncaughtException(t, e)
             } else {
                 // Outras threads: a thread acaba, o app continua.
@@ -90,11 +91,13 @@ object CrashGuard {
             return
         }
         Log.e(TAG, "erro sem tratamento" + (where?.let { " ($it)" } ?: ""), e)
+        DiagLog.error("sem tratamento" + (where?.let { " ($it)" } ?: ""), e)
         if (Looper.myLooper() === Looper.getMainLooper()) show(e) else main.post { show(e) }
     }
 
     private fun onMainCrash(e: Throwable) {
         Log.e(TAG, "erro na main thread", e)
+        DiagLog.error("main thread", e)
         val now = SystemClock.elapsedRealtime()
         recent.addLast(now)
         while (recent.isNotEmpty() && now - recent.first() > 3000) recent.removeFirst()

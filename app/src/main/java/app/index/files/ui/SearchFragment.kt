@@ -440,7 +440,9 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
         if (selecting) toggle(item) else if (item.isDir) goToFolder(item, inside = true) else open(item)
     }
 
-    private fun open(item: FileItem) {
+    private fun open(item: FileItem) = FileOpener.withRealSize(this, sourceFor(item), item, ::openNow)
+
+    private fun openNow(item: FileItem) {
         if (item.inViewer && prefs.internalViewer) {
             val photos = adapter.items.filter { it.inViewer }
             val start = photos.indexOfFirst { it.id == item.id && it.rootId == item.rootId }

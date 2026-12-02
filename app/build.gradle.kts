@@ -20,8 +20,8 @@ android {
         applicationId = "app.index.files"
         minSdk = 26
         targetSdk = 37
-        versionCode = 42
-        versionName = "0.31.0"
+        versionCode = 43
+        versionName = "0.32.0"
     }
 
     signingConfigs {
@@ -86,4 +86,5 @@ dependencies {
     implementation(libs.libtorrent4j)
     implementation(libs.libtorrent4j.arm64)
     implementation(libs.libtorrent4j.arm)
+    implementation(libs.jump3r)
 }

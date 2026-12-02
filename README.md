@@ -3,7 +3,7 @@
 Gerenciador de arquivos Android ultraleve, focado em fotos e vídeos (pastas locais e Google Drive).
 
 > Estado: **todas as fases concluídas** — fase 13 (Polimento e entrega) aprovada em 11/11/2026
-> com a v0.13.1; versão atual v0.31.0 (`dist/index-v0.31.0-fase13.apk`, editor de fotos no Index Photo: recortar, girar, endireitar, espelhar, ajustes de cor, inverter cores, desenhar, texto, formas, borrar/pixelar, com textos e formas ajustáveis depois de colocados, desfazer/refazer e salvar por cima ou como outro arquivo mantendo os dados da foto; módulos renomeados para Index Music, Index Cinema, Index Photo, Index Documents e Index Web (antes iVibes, iCinema, iPhoto, iDocuments e iWeb); iVibes: player de música com playlists, gêneros, capas e artistas de fontes públicas, segundo plano e tela de bloqueio; gerenciador de downloads com links, torrents e a atividade do próprio Index (miniaturas, offline, envios) com velocidade; Drive offline com pausa, retomada e pastas parcialmente offline; pasta de galeria no atalho do ícone; iCinema: girar a tela, sincronizar a legenda em tempo real, buscar legenda no OpenSubtitles e legenda ligada sozinha, quadro do vídeo como miniatura; configurações organizadas por módulo; tela de erro em vez de fechar; Android 10 ou anterior sem o seletor de pastas do sistema, como centrais multimídia: "Adicionar pasta local" usa o seletor próprio pelo caminho com a permissão de armazenamento comum, em vez de fechar, e o IndexWeb liga com essa mesma permissão; atalhos de teclado como no Explorador do Windows no app e no IndexWeb: setas pela grade, seleção com Shift/Ctrl, digitar o nome, copiar/recortar/colar, propriedades e modos de exibição; PDF com senha no leitor do app, com a opção de lembrar a senha cifrada no aparelho; Drive guardado de vez: miniaturas num arquivo permanente próprio, pastas abrem da cópia salva com o registro de mudanças do Drive e continuam navegáveis sem rede; IndexWeb baixa pela página com janela de progresso própria de cada layout e salva no fim; abre arquivos em nova aba, avisa antes de sair no meio de uma transferência, explica as falhas com "Tentar de novo" e pergunta se desliga ao fim do envio; senha salva no navegador, instalar como app e Locais na coluna de pastas; botões flutuantes Recentes, Downloads e IndexWeb (liga/desliga); IndexWeb: arquivos pelo navegador do computador, do celular ou do tablet, com 6 layouts à escolha; atalhos no ícone do app e de pastas na tela inicial; digitalizar documentos; player de vídeo; "Salvar no Index" no compartilhar; Recentes do Drive; leitor de documentos: PDF, Word (docx e
+> com a v0.13.1; versão atual v0.32.0 (`dist/index-v0.32.0-fase13.apk`, editor de áudio no Index Music: linha do tempo com zoom e ajuste fino, cortes no começo, no fim e no meio pela posição do seletor, volume, estilos, fades, normalizar, velocidade e tom, filtro de ruído, eco, reverb, remover silêncio, editar tags, prévia (2× ao segurar o play), desfazer/refazer e salvar em MP3 por cima ou em outra pasta, sem regravar o som quando só há cortes; registro de diagnóstico sempre ligado; vídeo de atalho do Drive volta a tocar direto; v0.31.0: editor de fotos no Index Photo: recortar, girar, endireitar, espelhar, ajustes de cor, inverter cores, desenhar, texto, formas, borrar/pixelar, com textos e formas ajustáveis depois de colocados, desfazer/refazer e salvar por cima ou como outro arquivo mantendo os dados da foto; módulos renomeados para Index Music, Index Cinema, Index Photo, Index Documents e Index Web (antes iVibes, iCinema, iPhoto, iDocuments e iWeb); iVibes: player de música com playlists, gêneros, capas e artistas de fontes públicas, segundo plano e tela de bloqueio; gerenciador de downloads com links, torrents e a atividade do próprio Index (miniaturas, offline, envios) com velocidade; Drive offline com pausa, retomada e pastas parcialmente offline; pasta de galeria no atalho do ícone; iCinema: girar a tela, sincronizar a legenda em tempo real, buscar legenda no OpenSubtitles e legenda ligada sozinha, quadro do vídeo como miniatura; configurações organizadas por módulo; tela de erro em vez de fechar; Android 10 ou anterior sem o seletor de pastas do sistema, como centrais multimídia: "Adicionar pasta local" usa o seletor próprio pelo caminho com a permissão de armazenamento comum, em vez de fechar, e o IndexWeb liga com essa mesma permissão; atalhos de teclado como no Explorador do Windows no app e no IndexWeb: setas pela grade, seleção com Shift/Ctrl, digitar o nome, copiar/recortar/colar, propriedades e modos de exibição; PDF com senha no leitor do app, com a opção de lembrar a senha cifrada no aparelho; Drive guardado de vez: miniaturas num arquivo permanente próprio, pastas abrem da cópia salva com o registro de mudanças do Drive e continuam navegáveis sem rede; IndexWeb baixa pela página com janela de progresso própria de cada layout e salva no fim; abre arquivos em nova aba, avisa antes de sair no meio de uma transferência, explica as falhas com "Tentar de novo" e pergunta se desliga ao fim do envio; senha salva no navegador, instalar como app e Locais na coluna de pastas; botões flutuantes Recentes, Downloads e IndexWeb (liga/desliga); IndexWeb: arquivos pelo navegador do computador, do celular ou do tablet, com 6 layouts à escolha; atalhos no ícone do app e de pastas na tela inicial; digitalizar documentos; player de vídeo; "Salvar no Index" no compartilhar; Recentes do Drive; leitor de documentos: PDF, Word (docx e
 > doc) com formatação, aberto também por outros apps, Excel, PowerPoint, LibreOffice, texto, Markdown, CSV, RTF). A fase 4 (senha) foi absorvida pelas fases
 > 6 (bloqueio do app) e 8 (pastas protegidas). Planejamento e histórico das decisões em `contexto.txt`.
 
@@ -916,6 +916,66 @@ No app (teclado físico) e no IndexWeb, em todos os layouts:
 - **Nomes:** Index Music (músicas), Index Cinema (vídeo), Index Photo (fotos), Index Documents
   (documentos) e Index Web (acesso pelo computador) nas Configurações e nos atalhos.
 
+## Editor de áudio e registro de diagnóstico (v0.32.0)
+
+- **Registro de diagnóstico:** sempre ligado. O logcat do próprio processo (só do Index) vai para
+  `Android/data/app.index.files/files/logs/app.log` com rodízio (5 × 512 KB), com uma linha de sessão
+  (versão, Android, aparelho); cada erro tratado pelo aviso de erro, e o fatal, vai também para
+  `erros.log` (até 512 KB). Fica no aparelho; em Configurações › Sobre, "Registro de diagnóstico"
+  junta tudo num .zip e abre o compartilhar (avisa que pode conter nomes de arquivos).
+- **Vídeo de atalho do Drive:** atalho tem tamanho 0 na listagem; o tamanho real é buscado antes de
+  abrir, e o vídeo volta a tocar direto em vez de baixar para o cache.
+
+### Editor de áudio
+
+- **Onde:** botão de lápis no topo do player do Index Music (e "Editar áudio" no menu ⋮), para
+  músicas das pastas do app (não para áudio aberto por outro app nem de pasta oculta). A música
+  pausa ao abrir.
+- **Linha do tempo:** forma de onda do arquivo inteiro. As alças âmbar cortam o começo e o fim;
+  tocar escolhe um ponto; "Cortar antes/depois daqui" e "Remover trecho: início/fim" cortam na posição do seletor (dá para marcar tocando) (bordas vermelhas ajustáveis,
+  tocar no corte seleciona e "Desfazer corte" remove). As emendas ganham uma rampa de 6 ms para
+  não estalar.
+- **Som:** volume de −12 a +12 dB; estilos (Original, Jazz, Heavy metal, Bossa nova, Rádio com
+  agudos destacados, Graves reforçados, Voz/podcast, Acústico, Eletrônico) feitos com filtros de
+  prateleira e de pico (fórmulas RBJ) e uma redução prévia para os reforços não estourarem; fade in e
+  fade out de até 10 s; normalizar (mede o pico numa primeira leitura e leva a −1 dBFS, até +20 dB).
+  Um limitador suave segura o que passar de 0,9.
+- **Velocidade e tom:** velocidade de 0,5× a 2× sem mudar o tom e tom de −6 a +6 semitons sem mudar a
+  velocidade, com o SonicAudioProcessor do Media3 (o mesmo do player; nenhuma biblioteca nova).
+- **Filtro de ruído:** subtração espectral (STFT de 1024 pontos, janela raiz de Hann, salto de 512) com o
+  ruído de cada faixa estimado pelo mínimo da energia nos últimos ~3 s; leve ou forte. Tira chiado e
+  zumbido constantes; o forte pode abafar notas longas em música.
+- **Remover silêncio:** a leitura da forma de onda guarda o pico de cada 10 ms; o limiar acompanha o
+  chiado de fundo (entre −60 e −40 dBFS). Tira o silêncio das pontas e, se pedido, encurta pausas de
+  mais de 1,5 s (fica 0,25 s de cada lado). Vira cortes comuns na linha do tempo (dá para desfazer).
+- **Tags:** título, artista, álbum, artista do álbum, faixa, ano e gênero. Num MP3, os outros quadros
+  da tag (capa, letra, comentários) ficam; só tags e cortes continuam sem regravar o som.
+- **Ajuste fino:** arrastando na linha do tempo, afastar o dedo para cima ou para baixo deixa o
+  movimento 2 a 64 vezes mais lento (como no player de vídeo); tempos com décimos de segundo.
+- **Eco e reverb:** eco com atraso de 50 a 1000 ms e intensidade (atraso com realimentação); reverb de
+  sala (4 filtros pente com amortecimento e 2 passa-tudo, como o Freeverb; o canal direito com atrasos
+  um pouco diferentes) com quantidade e tamanho da sala. Entram na prévia, na medição do normalizar e
+  no histórico.
+- **Segurar o play:** toca em 2× enquanto o dedo estiver no botão; ao soltar, volta ao normal (ou para,
+  se não estava tocando).
+- **Zoom:** pinça com dois dedos (arrastar com dois dedos anda pela música) ou botões − e +, até 2 s
+  na largura toda; com zoom, o desenho usa o pico de cada 10 ms, uma faixa no alto mostra a parte à
+  vista e a janela acompanha a prévia. O ajuste fino fica proporcional ao zoom.
+- **Desfazer/refazer:** cada passo (cortes, alças ao soltar, silêncio, volume, estilo, fades,
+  normalizar, velocidade, tom, ruído, tags e "Recomeçar") entra num histórico de até 200 passos;
+  Ctrl+Z / Ctrl+Y no teclado.
+- **Salvar como:** pede o nome e a pasta (a mesma do original, ou "Trocar pasta…" com o seletor de
+  pastas do Index, só as graváveis).
+- **Prévia:** "Tocar" toca do ponto escolhido já com cortes e efeitos (AudioTrack); mudar um ajuste
+  recomeça a prévia na hora.
+- **Salvar:** sempre em MP3. Em MP3 só com cortes, o arquivo é cortado quadro a quadro, sem
+  regravar o som (sem perda), com as tags ID3 e o quadro Xing/LAME refeito. Com efeitos (ou de
+  outro formato) o som é decodificado (MediaCodec), processado e codificado de novo a 192, 256 ou
+  320 kbps conforme o original, levando as tags (de um MP3, a tag inteira; de outros formatos,
+  título, artista, álbum, faixa, ano, gênero e capa). Por cima (Drive: nova versão do mesmo arquivo;
+  outro formato vira `.mp3` com o mesmo nome) ou como outro arquivo (`_editado.mp3`). A fila do
+  player passa a tocar o arquivo novo e a biblioteca é varrida de novo.
+
 ## Dependências
 
 | Dependência | Motivo |
@@ -926,10 +986,11 @@ No app (teclado físico) e no IndexWeb, em todos os layouts:
 | `com.google.android.gms:play-services-mlkit-document-scanner` 16.0.0 | Digitalizar documentos (v0.18.0): tela, bordas, filtros e PDF vêm do Play services; cliente fino, +107 KB. |
 | `androidx.media3:media3-exoplayer` e `media3-ui` 1.8.0 | Player de vídeo (v0.17.0): MKV/AVI/FLV, legendas embutidas e externas, troca de trilha, o que o `MediaPlayer` do Android não cobre. Da `media3-ui` só `SubtitleView` e `AspectRatioFrameLayout` (controles próprios). +525 KB após R8. |
 | `androidx.media3:media3-session` 1.8.0 | iVibes (v0.30.0): tocar em segundo plano com a notificação de mídia, tela de bloqueio, botões de fone/Bluetooth e central do carro. É a forma suportada de expor o player ao sistema; mesma versão do player de vídeo. |
+| `de.sciss:jump3r` 1.0.5 | Editor de áudio: salvar em MP3. O Android decodifica MP3, mas não tem codificador; o jump3r é a LAME portada para Java puro (LGPL v2.1+, sem nativas). A classe pronta dele usa `javax.sound` (ausente no Android), então os módulos de codificação são ligados à mão em `Mp3Encoder`. +122 KB no APK após R8. |
 | `org.libtorrent4j:libtorrent4j` 2.1.0-39 (+ nativas arm64 e arm) | Gerenciador de downloads (v0.30.0): torrents e links magnet. Não há implementação de BitTorrent no Android; a libtorrent (C++) é a referência. É a maior parte do salto do APK (de ~1,7 MB para ~13,7 MB), por causa das bibliotecas nativas das duas arquiteturas. |
 
-Nenhuma outra (v0.19.0 a v0.29.1 não trouxeram nenhuma, a v0.30.0 só as duas acima e a v0.31.0 nenhuma,
-pois o editor de fotos usa só o Canvas do Android: o servidor do
+Nenhuma outra (v0.19.0 a v0.29.1 não trouxeram nenhuma, a v0.30.0 só as duas acima, a v0.31.0 nenhuma,
+pois o editor de fotos usa só o Canvas do Android, e o editor de áudio só o jump3r: o servidor do
 IndexWeb e o mDNS são próprios, e o OpenSubtitles é chamado pela API REST com `HttpURLConnection`). Kotlin vem embutido no AGP 9.
 
 ## Histórico do APK release
@@ -990,3 +1051,4 @@ IndexWeb e o mDNS são próprios, e o OpenSubtitles é chamado pela API REST com
 | v0.29.1-fase13 (Android 10 sem seletor de pastas: pastas pelo caminho e IndexWeb) | 1.770.584 bytes (1.729 KB) | — |
 | v0.30.0-fase13 (iVibes, gerenciador de downloads com torrent, offline com pausa, legendas e configurações por módulo) | 14.086.596 bytes (13.756 KB) | — |
 | v0.31.0-fase13 (editor de fotos no Index Photo e módulos renomeados para Index …) | 14.118.216 bytes (13.787 KB) | — |
+| v0.32.0-fase13 (editor de áudio no Index Music e registro de diagnóstico) | 14.258.328 bytes (13.924 KB) | — |

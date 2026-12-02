@@ -93,6 +93,22 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val ctx = requireContext()
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
         view.findViewById<TextView>(R.id.about_version).text = getString(R.string.about_version, version)
+        // Registro de diagnóstico (sempre ligado): compartilhar para estudar um erro.
+        val diag = view.findViewById<View>(R.id.row_diag)
+        diag.findViewById<TextView>(R.id.title).setText(R.string.diag_title)
+        diag.findViewById<TextView>(R.id.summary).text =
+            getString(R.string.diag_summary, android.text.format.Formatter.formatShortFileSize(ctx, app.index.files.DiagLog.size(ctx)))
+        diag.setOnClickListener {
+            androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.diag_title)
+                .setMessage(R.string.diag_share_msg)
+                .setPositiveButton(R.string.diag_share) { _, _ ->
+                    runCatching { app.index.files.DiagLog.share(requireContext()) }
+                        .onFailure { app.index.files.CrashGuard.report(it) }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
 
         // --- Seleção aleatória ---
         val randomRow = view.findViewById<View>(R.id.row_random)

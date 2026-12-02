@@ -224,6 +224,24 @@ object DriveApi {
 
     private const val ITEM_FIELDS = "id,name,mimeType,size,modifiedTime,thumbnailLink"
 
+    /**
+     * Atalho do Drive: a listagem traz o atalho, que não tem tamanho; sem ele não há streaming.
+     * Busca o tamanho (e a data) do arquivo de verdade.
+     */
+    fun withSize(ctx: Context, item: FileItem): FileItem {
+        val o = JSONObject(getText(ctx, BASE + "files/${enc(item.id)}?fields=size,modifiedTime&supportsAllDrives=true"))
+        val size = o.optString("size").toLongOrNull()?.takeIf { it > 0 } ?: return item
+        val modified = o.optString("modifiedTime").let { s ->
+            if (s.isEmpty()) item.modified else runCatching { Instant.parse(s).toEpochMilli() }.getOrDefault(item.modified)
+        }
+        return FileItem(item.id, item.name, item.mime, size, modified, false).also {
+            it.rootId = item.rootId
+            it.parentId = item.parentId
+            it.parentPath = item.parentPath
+            it.thumbUrl = item.thumbUrl
+        }
+    }
+
     /** Pais diretos do arquivo (um atalho aparece numa pasta que não é pai do alvo). */
     fun parents(ctx: Context, id: String): List<String> {
         val a = JSONObject(getText(ctx, BASE + "files/${enc(id)}?fields=parents&supportsAllDrives=true"))

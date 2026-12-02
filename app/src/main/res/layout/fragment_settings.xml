@@ -521,6 +521,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:textAppearance="@style/TextAppearance.Index.Body" />
+
+        <include
+            android:id="@+id/row_diag"
+            layout="@layout/row_setting" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

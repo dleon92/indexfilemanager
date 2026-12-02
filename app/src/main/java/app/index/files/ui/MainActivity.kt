@@ -564,6 +564,7 @@ class MainActivity : AppCompatActivity() {
             app.index.files.ui.viewer.ViewerFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             app.index.files.ui.doc.DocViewerFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             app.index.files.ui.video.VideoFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
+            app.index.files.ui.audio.edit.AudioEditorFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             app.index.files.ui.audio.AudioFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             app.index.files.ui.audio.MusicHomeFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             val top = supportFragmentManager.findFragmentById(R.id.content)

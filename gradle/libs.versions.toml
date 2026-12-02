@@ -8,6 +8,7 @@ playServicesAuth = "22.0.0"
 media3 = "1.8.0"
 docScanner = "16.0.0"
 libtorrent4j = "2.1.0-39"
+jump3r = "1.0.5"
 
 [libraries]
 # Única dependência "pesada" permitida: AuthorizationClient (OAuth do Google Drive).
@@ -35,6 +36,10 @@ mlkit-doc-scanner = { group = "com.google.android.gms", name = "play-services-ml
 libtorrent4j = { group = "org.libtorrent4j", name = "libtorrent4j", version.ref = "libtorrent4j" }
 libtorrent4j-arm64 = { group = "org.libtorrent4j", name = "libtorrent4j-android-arm64", version.ref = "libtorrent4j" }
 libtorrent4j-arm = { group = "org.libtorrent4j", name = "libtorrent4j-android-arm", version.ref = "libtorrent4j" }
+# Editor de áudio (v0.32): salvar em MP3. O Android decodifica MP3 mas não tem codificador; o
+# jump3r é a LAME portada para Java puro (LGPL v2.1+, sem bibliotecas nativas). Só os módulos de
+# codificação são usados (a classe LameEncoder depende de javax.sound, ausente no Android).
+jump3r = { group = "de.sciss", name = "jump3r", version.ref = "jump3r" }
 
 [plugins]
 # AGP 9 já traz o Kotlin embutido: não é preciso aplicar o plugin kotlin-android.

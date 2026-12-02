@@ -10,6 +10,8 @@ class IndexApp : Application() {
         super.onCreate()
         // Antes de tudo: erro sem tratamento vira aviso explicado, não fechamento.
         CrashGuard.install(this)
+        // Registro de diagnóstico sempre ligado (logcat do app + erros), para estudar falhas depois.
+        DiagLog.start(this)
         // Aplicado antes de qualquer Activity existir: a primeira tela já nasce
         // no tema certo, sem "piscar" claro→escuro.
         Themes.apply(this)

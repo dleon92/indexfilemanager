@@ -9,12 +9,31 @@ import app.index.files.R
 import app.index.files.data.FileItem
 import app.index.files.data.FileSource
 import app.index.files.data.drive.AuthRequired
+import app.index.files.data.drive.DriveApi
+import app.index.files.data.drive.DriveSource
 
 /**
  * Abre um arquivo no app adequado. O Drive baixa antes (fora da main thread).
  * [chooser] ("Abrir com..."): sempre mostra a lista de apps, ignorando o app padrão.
  */
 object FileOpener {
+    /**
+     * Antes de abrir: item do Drive sem tamanho (atalho) ganha o tamanho do arquivo de verdade,
+     * para o player transmitir em vez de baixar tudo. Os demais seguem direto.
+     */
+    fun withRealSize(f: Fragment, src: FileSource, item: FileItem, then: (FileItem) -> Unit) {
+        if (item.isDir || item.size > 0 || !src.cacheTag.endsWith("drive") ||
+            DriveSource.isGoogleDoc(item)
+        ) {
+            then(item)
+            return
+        }
+        val app = f.requireContext().applicationContext
+        Bg.quiet({ DriveApi.withSize(app, item) }) { r ->
+            if (f.view != null) then(r.getOrDefault(item))
+        }
+    }
+
     fun open(f: Fragment, src: FileSource, item: FileItem, chooser: Boolean = false) {
         val app = f.requireContext().applicationContext
         if (src.needsDownload(item)) {

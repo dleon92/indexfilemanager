@@ -59,6 +59,7 @@ class AudioActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
+            app.index.files.ui.audio.edit.AudioEditorFragment.find(this)?.let { if (it.onKey(event)) return true; return super.dispatchKeyEvent(event) }
             AudioFragment.find(this)?.let { if (it.onKey(event)) return true }
         }
         return super.dispatchKeyEvent(event)

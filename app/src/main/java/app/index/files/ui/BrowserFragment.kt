@@ -721,7 +721,9 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         load(state)
     }
 
-    private fun open(item: FileItem) {
+    private fun open(item: FileItem) = FileOpener.withRealSize(this, source, item, ::openNow)
+
+    private fun openNow(item: FileItem) {
         if (item.inViewer && prefs.internalViewer) {
             // Só as fotos da lista na tela (na ordem dela); vídeos vão para o player.
             val photos = adapter.items.filter { it.inViewer }

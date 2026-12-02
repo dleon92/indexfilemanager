@@ -426,6 +426,15 @@ Todas as fases do plano estão concluídas. Snapshot final: dist/index-v0.13.1-f
   versão do mesmo arquivo) ou como outro arquivo, mantendo os dados EXIF; foto de Recentes acha a
   pasta pelo próprio arquivo. Módulos renomeados: Index Music (ex-iVibes), Index Cinema, Index
   Photo, Index Documents e Index Web. Instalado no S23 e no Tab S7+.
+- Extra pós-entrega (v0.32.0): editor de áudio no Index Music e registro de diagnóstico.
+  Editor (lápis no player; sempre na horizontal): linha do tempo com zoom (pinça, − e +) e ajuste
+  fino até 1/64; cortar antes/depois e remover trecho pela posição do seletor (dá para marcar
+  tocando), alças e bordas arrastáveis. Volume, 9 estilos, fades, normalizar, velocidade e tom
+  (Sonic do Media3), filtro de ruído (subtração espectral), eco, reverb, remover silêncio, editar
+  tags; prévia com tocar do começo e 2× ao segurar o play; desfazer/refazer. Salva em MP3 (jump3r,
+  LGPL) por cima ou com nome e pasta à escolha; MP3 só com cortes/tags é cortado sem regravar.
+  Registro de diagnóstico sempre ligado (logcat do app + erros, compartilhável em Configurações).
+  Vídeo de atalho do Drive volta a tocar direto. Instalado no S23; registro sem teste no aparelho.
 
 Pendências (guardadas em 18/11/2026 para fazer depois):
 - Login do Drive: resolvido em 19/11/2026. Nunca expirou; nada a fazer. Se um dia expirar,

@@ -70,6 +70,7 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
     private lateinit var playBtn: ImageButton
     private lateinit var shuffleBtn: ImageButton
     private lateinit var repeatBtn: ImageButton
+    private lateinit var editBtn: View
     lateinit var panel: AudioPanel
         private set
 
@@ -118,6 +119,8 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         view.findViewById<View>(R.id.audio_back).setOnClickListener { close() }
         view.findViewById<View>(R.id.audio_library).setOnClickListener { panel.show(AudioPanel.TAB_QUEUE) }
         view.findViewById<View>(R.id.audio_more).setOnClickListener { showMore(it) }
+        editBtn = view.findViewById(R.id.audio_edit)
+        editBtn.setOnClickListener { openEditor() }
         playBtn.setOnClickListener { togglePlay() }
         view.findViewById<View>(R.id.audio_prev).setOnClickListener { controller?.seekToPrevious() }
         view.findViewById<View>(R.id.audio_next).setOnClickListener { controller?.seekToNext() }
@@ -185,6 +188,8 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (newConfig.orientation == shownOrientation || view == null) return
+        // Editor de áudio por cima (sempre na horizontal): o player fica como está até ele fechar.
+        activity?.let { if (app.index.files.ui.audio.edit.AudioEditorFragment.find(it) != null) return }
         val fm = parentFragmentManager
         if (fm.isStateSaved) return
         val tab = panel.openTab
@@ -225,6 +230,7 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         artist.text = getString(R.string.audio_nothing_hint)
         album.text = ""
         header.text = getString(R.string.audio_now_playing)
+        if (::editBtn.isInitialized) editBtn.visibility = View.GONE
         setArt(null, null)
     }
 
@@ -238,6 +244,7 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         album.text = listOfNotNull(md.albumTitle?.toString()?.takeIf { it.isNotBlank() }, year?.toString()).joinToString(" · ")
         val n = c.mediaItemCount
         header.text = if (n > 1) getString(R.string.audio_now_playing_n, c.currentMediaItemIndex + 1, n) else getString(R.string.audio_now_playing)
+        editBtn.visibility = if (canEdit()) View.VISIBLE else View.GONE
         setArt(md, item)
     }
 
@@ -473,6 +480,7 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         pm.menu.add(0, 1, 0, R.string.audio_add_current_to_playlist).isEnabled = has
         pm.menu.add(0, 2, 1, R.string.audio_save_queue).isEnabled = has
         pm.menu.add(0, 5, 2, sleepLabel()).isEnabled = has
+        if (canEdit()) pm.menu.add(0, 6, 2, R.string.ae_open)
         if (activity is MainActivity) pm.menu.add(0, 4, 3, R.string.music_home)
         pm.menu.add(0, 3, 4, R.string.audio_stop)
         pm.setOnMenuItemClickListener { mi ->
@@ -480,6 +488,7 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
                 1 -> c?.currentMediaItem?.let { AudioPlayer.trackOf(it) }?.let { PlaylistUi.addTo(requireActivity(), listOf(it)) }
                 2 -> PlaylistUi.saveQueue(requireActivity())
                 5 -> showSleepTimer()
+                6 -> openEditor()
                 4 -> {
                     val act = requireActivity() as MainActivity
                     close()
@@ -562,6 +571,26 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         val fm = parentFragmentManager
         if (!fm.isStateSaved && isAdded) fm.beginTransaction().remove(this).commitNow()
         if (act is AudioActivity) act.finish() else (act as? MainActivity)?.refreshAudioBar()
+    }
+
+    /** A música atual é um arquivo que o editor de áudio pode alterar? */
+    private fun canEdit(): Boolean {
+        val t = controller?.currentMediaItem?.let { AudioPlayer.trackOf(it) } ?: return false
+        return app.index.files.ui.audio.edit.AudioEditorFragment.editable(requireActivity(), t)
+    }
+
+    /** Editor de áudio por cima do player, com a música pausada. */
+    private fun openEditor() {
+        val c = controller ?: return
+        val item = c.currentMediaItem ?: return
+        val t = AudioPlayer.trackOf(item) ?: return
+        val act = requireActivity()
+        if (!app.index.files.ui.audio.edit.AudioEditorFragment.editable(act, t)) {
+            android.widget.Toast.makeText(act, R.string.ae_not_editable, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        c.pause()
+        app.index.files.ui.audio.edit.AudioEditorFragment.open(act, (requireView().parent as View).id, t, item.mediaId)
     }
 
     /** O controle conectado (painel). */

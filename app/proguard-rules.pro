@@ -20,3 +20,8 @@
 # libtorrent4j (gerenciador de downloads): a ponte SWIG chama as classes Java pelo nome, de C++.
 -keep class org.libtorrent4j.** { *; }
 -dontwarn org.libtorrent4j.**
+
+
+# jump3r (codificador MP3 do editor de áudio): LameEncoder e o player de exemplo usam javax.sound,
+# que não existe no Android e não é chamado pelo app.
+-dontwarn javax.sound.**

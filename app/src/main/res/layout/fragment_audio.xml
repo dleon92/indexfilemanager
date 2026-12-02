@@ -61,6 +61,17 @@
                 android:textSize="15sp" />
 
             <ImageButton
+                android:id="@+id/audio_edit"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/ae_open"
+                android:src="@drawable/ic_edit"
+                android:tint="#FFFFFFFF"
+                android:tooltipText="@string/ae_open"
+                android:visibility="gone" />
+
+            <ImageButton
                 android:id="@+id/audio_library"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
