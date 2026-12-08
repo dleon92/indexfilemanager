@@ -190,9 +190,15 @@ class ViewerFragment : Fragment(R.layout.fragment_viewer), MainActivity.KeyTarge
         val s = session ?: return
         val item = items.getOrNull(current) ?: return
         val src = s.sourceFor(item)
-        app.index.files.ui.editor.PhotoEditorFragment.open(
-            requireActivity(), item, src, s.parentFor(item), s.items.map { it.name }.toSet(),
-        ) { saved, replaced -> onEdited(item, src, saved, replaced) }
+        val parent = s.parentFor(item)
+        val names = s.items.map { it.name }.toSet()
+        // Janela própria do editor: ao salvar, a foto nova aparece aqui.
+        app.index.files.ui.ModuleWindow.start(
+            requireActivity(), app.index.files.ui.editor.PhotoEditActivity::class.java, src is app.index.files.data.VaultSource,
+        ) { a ->
+            app.index.files.ui.editor.PhotoEditorFragment.open(a, item, src, parent, names) { saved, replaced -> onEdited(item, src, saved, replaced) }
+            true
+        }
     }
 
     private fun onEdited(old: FileItem, src: FileSource, saved: FileItem, replaced: Boolean) {

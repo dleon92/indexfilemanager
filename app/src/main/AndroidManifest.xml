@@ -3,6 +3,10 @@
 
     <!-- Rede só para o Google Drive. Acesso local é todo via SAF (sem permissão de armazenamento). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Câmera secreta própria: imagem e som dos vídeos. Pedidas só ao abrir a câmera secreta. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Streaming do Drive para outros apps: sem serviço em primeiro plano o Android corta
          a rede do app ~20 s depois que o player assume a tela. Permissões automáticas (sem pedido). -->
     <!-- Notificações dos serviços (IndexWeb, reprodução, cópias) no Android 13+. -->
@@ -127,15 +131,41 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Leitor de documentos para outros apps ("Abrir com" → Index). Só os formatos que o
-             leitor entende; tela própria, sem o resto do app. Tarefa própria quando aberta de fora
-             com NEW_TASK, para "voltar" não cair na lista de pastas do Index. -->
+        <!-- Janela do Index Cinema (player de vídeo): tarefa e ícone próprios. -->
+        <activity
+            android:name=".ui.video.VideoWindow"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="true"
+            android:icon="@drawable/ic_cinema_launcher"
+            android:roundIcon="@drawable/ic_cinema_launcher"
+            android:label="@string/win_cinema"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.index.files.cinema">
+        </activity>
+
+        <!-- Janela do Index Photo (visualizador de fotos): tarefa e ícone próprios. -->
+        <activity
+            android:name=".ui.viewer.PhotoWindow"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:icon="@drawable/ic_photo_launcher"
+            android:roundIcon="@drawable/ic_photo_launcher"
+            android:label="@string/win_photo"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.index.files.photo" />
+
+        <!-- Janela do Index Documents (leitor de documentos): tarefa e ícone próprios. Abre pelo
+             Index e por outros apps ("Abrir com" → Index Documents), só os formatos que o leitor
+             entende; aberta de fora, mostra só o documento e volta para quem chamou. -->
         <activity
             android:name=".ui.doc.DocActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
-            android:label="@string/app_name"
-            android:taskAffinity="">
+            android:icon="@drawable/ic_docs_launcher"
+            android:roundIcon="@drawable/ic_docs_launcher"
+            android:label="@string/win_docs"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.index.files.doc">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -166,13 +196,20 @@
             </intent-filter>
         </activity>
 
-        <!-- Player de áudio para outros apps ("Abrir com" → Index): toca o áudio recebido e mostra
-             o player, sem o resto do app. Tarefa própria, como o leitor de documentos. -->
+        <!-- Janela do Index Music (tarefa e ícone próprios): página de músicas e player, abertos
+             pelo Index, pela notificação e por outros apps ("Abrir com" → Index Music). -->
+        <!-- Seletor de pastas do Index (pasta pública do offline do Drive, sem o seletor do sistema). -->
+        <activity
+            android:name=".ui.FolderPickActivity"
+            android:exported="false" />
+
         <activity
             android:name=".ui.audio.AudioActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
-            android:label="@string/app_name"
+            android:icon="@drawable/ic_music_launcher"
+            android:roundIcon="@drawable/ic_music_launcher"
+            android:label="@string/music_home"
             android:launchMode="singleTask"
             android:taskAffinity="app.index.files.audio">
             <intent-filter>
@@ -185,6 +222,234 @@
                 <data android:mimeType="application/x-flac" />
             </intent-filter>
         </activity>
+
+        <!-- Janela do editor de fotos (tarefa e ícone próprios): abre pelo visualizador do Index e
+             por outros apps, "Editar" (ACTION_EDIT) e "Compartilhar" (ACTION_SEND), por exemplo da
+             barrinha da captura de tela. -->
+        <activity
+            android:name=".ui.editor.PhotoEditActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="true"
+            android:icon="@drawable/ic_photo_editor_launcher"
+            android:roundIcon="@drawable/ic_photo_editor_launcher"
+            android:label="@string/ed_ext_label"
+            android:taskAffinity="app.index.files.photoedit">
+            <intent-filter>
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter android:label="@string/ed_ext_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Editor de vídeo para outros apps: "Editar" (ACTION_EDIT, pode salvar por cima) e
+             "Compartilhar" (ACTION_SEND). Tarefa própria, sem o resto do app. -->
+        <activity
+            android:name=".ui.video.edit.VideoEditActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:launchMode="singleTask"
+            android:icon="@drawable/ic_video_editor_launcher"
+            android:roundIcon="@drawable/ic_video_editor_launcher"
+            android:exported="true"
+            android:label="@string/ve_open"
+            android:taskAffinity="app.index.files.videoedit">
+            <intent-filter>
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter android:label="@string/ve_share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Configurações dos apps em janela própria (fica na tarefa de quem abriu). -->
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/settings" />
+
+        <!-- Apresentação da primeira abertura (permissões e módulos). -->
+        <activity
+            android:name=".ui.IntroActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/app_name" />
+
+        <!-- Editor de músicas em janela própria (página inicial + o editor do Index Music). -->
+        <activity
+            android:name=".ui.audio.edit.AudioEditWindow"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:icon="@drawable/ic_audio_editor_launcher"
+            android:roundIcon="@drawable/ic_audio_editor_launcher"
+            android:label="@string/win_audio_editor"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.index.files.audioedit" />
+
+        <!-- Ícones dos módulos na gaveta de apps (liga/desliga pela tela de apresentação e pelas
+             configurações: PackageManager.setComponentEnabledSetting). Os que já existiam vêm
+             ligados; os novos, desligados. -->
+        <!-- Index Cinema: página inicial (escolher um vídeo). -->
+        <activity-alias
+            android:name=".launcher.Cinema"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_cinema_launcher"
+            android:label="@string/win_cinema"
+            android:roundIcon="@drawable/ic_cinema_launcher"
+            android:targetActivity=".ui.video.VideoWindow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Index Music: página de músicas. -->
+        <activity-alias
+            android:name=".launcher.Music"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_music_launcher"
+            android:label="@string/music_home"
+            android:roundIcon="@drawable/ic_music_launcher"
+            android:targetActivity=".ui.audio.AudioActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Editor de fotos: página inicial. -->
+        <activity-alias
+            android:name=".launcher.PhotoEditor"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_photo_editor_launcher"
+            android:label="@string/win_photo_editor"
+            android:roundIcon="@drawable/ic_photo_editor_launcher"
+            android:targetActivity=".ui.editor.PhotoEditActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Editor de vídeo: página inicial. -->
+        <activity-alias
+            android:name=".launcher.VideoEditor"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_video_editor_launcher"
+            android:label="@string/ve_title"
+            android:roundIcon="@drawable/ic_video_editor_launcher"
+            android:targetActivity=".ui.video.edit.VideoEditActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Index Photo: página inicial (escolher uma foto). -->
+        <activity-alias
+            android:name=".launcher.Photo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_photo_launcher"
+            android:label="@string/win_photo"
+            android:roundIcon="@drawable/ic_photo_launcher"
+            android:targetActivity=".ui.viewer.PhotoWindow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!--
+            Câmera secreta: fotos e vídeos da câmera do sistema vão direto para uma pasta bloqueada.
+            Tarefa própria, fora dos recentes; o ícone na gaveta vem desligado (liga em Configurações → Segurança).
+        -->
+        <activity
+            android:name=".ui.SecretCameraActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:icon="@drawable/ic_secret_cam_launcher"
+            android:label="@string/secret_cam_label"
+            android:launchMode="singleTask"
+            android:roundIcon="@drawable/ic_secret_cam_launcher"
+            android:taskAffinity="app.index.files.secretcam"
+            android:theme="@style/Theme.Index" />
+
+        <activity-alias
+            android:name=".launcher.SecretCamera"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_secret_cam_launcher"
+            android:label="@string/secret_cam_label"
+            android:roundIcon="@drawable/ic_secret_cam_launcher"
+            android:targetActivity=".ui.SecretCameraActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Index Documents: página inicial (escolher um documento). -->
+        <activity-alias
+            android:name=".launcher.Docs"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_docs_launcher"
+            android:label="@string/win_docs"
+            android:roundIcon="@drawable/ic_docs_launcher"
+            android:targetActivity=".ui.doc.DocActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Editor de músicas: página inicial. -->
+        <activity-alias
+            android:name=".launcher.AudioEditor"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_audio_editor_launcher"
+            android:label="@string/win_audio_editor"
+            android:roundIcon="@drawable/ic_audio_editor_launcher"
+            android:targetActivity=".ui.audio.edit.AudioEditWindow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Gerenciador de atividades: abre direto nele (MainActivity.isActivitiesIntent). -->
+        <activity-alias
+            android:name=".launcher.Activities"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_activities_launcher"
+            android:label="@string/dl_title"
+            android:roundIcon="@drawable/ic_activities_launcher"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Player de áudio em segundo plano (Media3): notificação com controles, tela de bloqueio,
              fones/Bluetooth e central do carro. Só o próprio app se conecta (não exportado). -->
@@ -229,6 +494,12 @@
         <!-- Gerenciador de downloads (só enquanto há downloads em andamento). -->
         <service
             android:name=".data.dl.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Exportação do editor de vídeo (só enquanto exporta). -->
+        <service
+            android:name=".ui.video.edit.VideoExportService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 

@@ -116,6 +116,40 @@ class FileOps(ctx: Context, private val listener: Listener) {
         }
     }
 
+    /**
+     * Apaga itens de várias pastas (pesquisa, sorteio com subpastas, duplicados). Cada grupo é
+     * uma pasta com os itens dela; o andamento conta o total.
+     */
+    /** Itens apagados de fato por [deleteScattered] ("raiz:id"), para a tela tirar só esses. */
+    val deleted: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+    fun deleteScattered(groups: List<Pair<Loc, List<FileItem>>>): Result = op {
+        val total = groups.sumOf { it.second.size }
+        var i = 0
+        for ((at, items) in groups) {
+            try {
+                for (item in items) {
+                    checkCancel()
+                    listener.onProgress(item.name, i++, total, 0, 0)
+                    try {
+                        if (item.isDir && Vault.containsProtected(app, at.root.id, item.id)) {
+                            throw IOException("não foi possível apagar")
+                        }
+                        at.src.delete(at.folderId, item)
+                        deleted.add("${at.root.id}:${item.id}")
+                        Protection.onFolderDeleted(app, at.root.id, item)
+                        forgetTree(at, item)
+                        done++
+                    } catch (e: Exception) {
+                        fail(e)
+                    }
+                }
+            } finally {
+                relist(at)
+            }
+        }
+    }
+
     /** Copia ou move [items] de [from] para [to] (mesma origem ou entre local e Drive). */
     fun transfer(from: Loc, items: List<FileItem>, to: Loc, move: Boolean, toAncestors: List<String>): Result = op {
         val names = existing(to)

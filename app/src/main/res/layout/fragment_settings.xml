@@ -94,6 +94,10 @@
             android:id="@+id/row_start_folder"
             layout="@layout/row_setting" />
 
+        <include
+            android:id="@+id/row_fabs"
+            layout="@layout/row_setting" />
+
         <TextView
             style="@style/IndexSubHeader"
             android:text="@string/sub_display" />
@@ -191,6 +195,10 @@
             android:id="@+id/row_players"
             layout="@layout/row_setting" />
 
+        <include
+            android:id="@+id/row_video_drafts"
+            layout="@layout/row_setting" />
+
         </LinearLayout>
 
         <!-- ===== iCinema: legendas ===== -->
@@ -234,6 +242,18 @@
             android:id="@+id/audio_rename_tags"
             style="@style/IndexRow"
             android:text="@string/audio_rename_tags" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/music_folder_playlists"
+            style="@style/IndexRow"
+            android:text="@string/music_folder_playlists" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/music_folder_playlists_hint"
+            android:textAppearance="@style/TextAppearance.Index.Secondary" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/music_web"
@@ -297,6 +317,60 @@
 
         <include
             android:id="@+id/row_pdf_passwords"
+            layout="@layout/row_setting" />
+
+        </LinearLayout>
+
+        <!-- ===== Gerenciador de atividades (parte do gerenciador de arquivos) ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:tag="section_downloads">
+        <View android:tag="divider" style="@style/IndexDivider" />
+
+        <TextView
+            style="@style/IndexSectionHeader"
+            android:tag="header"
+            android:text="@string/dl_sec_downloads" />
+
+        <include
+            android:id="@+id/row_dl_max"
+            layout="@layout/row_setting" />
+
+        <include
+            android:id="@+id/row_dl_parts"
+            layout="@layout/row_setting" />
+
+        <include
+            android:id="@+id/row_dl_dest"
+            layout="@layout/row_setting" />
+
+        <include
+            android:id="@+id/row_dl_on_done"
+            layout="@layout/row_setting" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:tag="section_dl_shortcut">
+        <View android:tag="divider" style="@style/IndexDivider" />
+
+        <TextView
+            style="@style/IndexSectionHeader"
+            android:tag="header"
+            android:text="@string/dl_sec_shortcut" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/dl_drawer"
+            style="@style/IndexRow"
+            android:text="@string/dl_drawer" />
+
+        <include
+            android:id="@+id/row_dl_pin"
             layout="@layout/row_setting" />
 
         </LinearLayout>

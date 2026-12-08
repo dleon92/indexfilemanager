@@ -59,9 +59,9 @@ class AudioService : MediaSessionService() {
         p.addListener(listener)
         SleepTimer.attach(p)
 
-        val open = Intent(this, MainActivity::class.java)
+        val open = Intent(this, app.index.files.ui.audio.AudioActivity::class.java)
             .setAction(MainActivity.ACTION_PLAYER)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, p)
             .setSessionActivity(pi)

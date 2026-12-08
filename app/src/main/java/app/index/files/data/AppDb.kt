@@ -16,7 +16,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * v7: "Manter offline" do Drive (marcações e cópias locais).
  * v8: gênero das músicas e playlists automáticas por gênero.
  */
-class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db", null, 13) {
+class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db", null, 16) {
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -51,6 +51,9 @@ class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db"
         createV9(db)
         createV12(db)
         createV13(db)
+        createV14(db)
+        createV15(db)
+        createV16(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -66,6 +69,9 @@ class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db"
         if (oldVersion < 11) createV11(db)
         if (oldVersion < 12) createV12(db)
         if (oldVersion < 13) createV13(db)
+        if (oldVersion < 14) createV14(db)
+        if (oldVersion < 15) createV15(db)
+        if (oldVersion < 16) createV16(db)
     }
 
     /**
@@ -165,6 +171,36 @@ class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db"
      * v13: offline do Drive com a pasta de cada item e o tamanho no Drive (pastas parcialmente
      * offline e o andamento de cada pasta no gerenciador de downloads).
      */
+    /**
+     * v14: código do conteúdo (MD5 do Drive) de cada cópia offline. Troca de conteúdo com o mesmo
+     * tamanho e data igual ou mais antiga (programas que mantêm a data do arquivo) também baixa
+     * de novo. Cópias de antes ficam sem e adotam o código atual na próxima sincronização.
+     */
+    private fun createV14(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE drive_offline ADD COLUMN local_md5 TEXT NOT NULL DEFAULT ''")
+    }
+
+    /**
+     * v15: offline do Drive em pasta pública. Cada marcação guarda onde fica a cópia (0 = pasta
+     * privada do app, 1 = pasta pública escolhida em [dest]); as marcações de antes ficam privadas.
+     * Cada cópia guarda o caminho no aparelho (vazio = o de antes, drive_offline/<id>/<nome>) e a
+     * data do arquivo gravado (alterado por fora = baixa de novo; diferente = não apaga).
+     */
+    private fun createV15(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE drive_pins ADD COLUMN mode INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE drive_pins ADD COLUMN dest TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE drive_offline ADD COLUMN local_path TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE drive_offline ADD COLUMN local_mtime INTEGER NOT NULL DEFAULT 0")
+    }
+
+    /**
+     * v16: pasta pública que também envia ao Drive o que for adicionado ou alterado nela por fora
+     * do Index (nunca apaga no Drive). Desligado nas marcações de antes.
+     */
+    private fun createV16(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE drive_pins ADD COLUMN upload INTEGER NOT NULL DEFAULT 0")
+    }
+
     private fun createV13(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE drive_offline ADD COLUMN parent TEXT NOT NULL DEFAULT ''")
         db.execSQL("ALTER TABLE drive_offline ADD COLUMN size INTEGER NOT NULL DEFAULT -1")

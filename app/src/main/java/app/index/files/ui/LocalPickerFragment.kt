@@ -28,6 +28,8 @@ import java.io.File
  * Escolha de uma pasta do aparelho pelo caminho ("Acesso a todos os arquivos"): aceita também
  * o que o seletor do sistema recusa (Download inteira, raiz do armazenamento, raiz do cartão).
  * Navega só por pastas, a partir dos volumes de armazenamento. Mesmo layout do seletor do Drive.
+ * Modo "escolher" ([forPick]): só o armazenamento interno, com "Nova pasta", e devolve o caminho
+ * para a tela que abriu ([FolderPickActivity]) em vez de adicionar a pasta ao Index.
  */
 class LocalPickerFragment : Fragment(R.layout.fragment_drive_picker) {
 
@@ -41,6 +43,7 @@ class LocalPickerFragment : Fragment(R.layout.fragment_drive_picker) {
     private lateinit var empty: View
     private lateinit var emptyText: TextView
     private lateinit var add: Button
+    private val pickMode get() = arguments?.getBoolean(ARG_PICK) == true
 
     private val backCb = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -73,13 +76,28 @@ class LocalPickerFragment : Fragment(R.layout.fragment_drive_picker) {
         val list = view.findViewById<RecyclerView>(R.id.list)
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
-        add.setOnClickListener { addCurrent() }
+        add.setOnClickListener { if (pickMode) pickCurrent() else addCurrent() }
+        if (pickMode) {
+            add.setText(R.string.offline_dest_use)
+            // "Nova pasta" ao lado do botão de usar a pasta aberta.
+            val bar = add.parent as ViewGroup
+            val i = bar.indexOfChild(add)
+            bar.removeView(add)
+            val row = android.widget.LinearLayout(requireContext()).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+            newFolder = Button(requireContext(), null, 0, androidx.appcompat.R.style.Widget_AppCompat_Button_Borderless_Colored).apply {
+                setText(R.string.new_folder)
+                setOnClickListener { askNewFolder() }
+            }
+            row.addView(newFolder, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(add, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            bar.addView(row, i, android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
         render()
     }
 
     override fun onResume() {
         super.onResume()
-        requireActivity().setTitle(R.string.local_pick_title)
+        requireActivity().setTitle(if (pickMode) R.string.offline_dest_pick_title else R.string.local_pick_title)
     }
 
     private fun enter(p: String, name: String) {
@@ -93,6 +111,7 @@ class LocalPickerFragment : Fragment(R.layout.fragment_drive_picker) {
         backCb.isEnabled = paths.isNotEmpty()
         path.text = if (names.isEmpty()) getString(R.string.local_pick_hint) else names.joinToString(" › ")
         add.isEnabled = paths.isNotEmpty()
+        newFolder?.isEnabled = paths.isNotEmpty()
         empty.visibility = View.GONE
         adapter.set(emptyList())
         progress.visibility = View.VISIBLE
@@ -112,8 +131,15 @@ class LocalPickerFragment : Fragment(R.layout.fragment_drive_picker) {
 
     /** Armazenamento interno e cartões montados. */
     private fun volumes(ctx: Context): List<Entry> {
-        val sm = ctx.getSystemService(StorageManager::class.java)
         val out = ArrayList<Entry>()
+        if (pickMode) {
+            // Pasta pública: só o armazenamento interno (no Android 10 o cartão não aceita gravação pelo caminho).
+            @Suppress("DEPRECATION")
+            val d = Environment.getExternalStorageDirectory()
+            out.add(Entry(d.absolutePath, ctx.getString(R.string.source_local_device), R.drawable.ic_folder))
+            return out
+        }
+        val sm = ctx.getSystemService(StorageManager::class.java)
         for (v in sm.storageVolumes) {
             if (v.state != Environment.MEDIA_MOUNTED) continue
             val d = (if (android.os.Build.VERSION.SDK_INT >= 30) v.directory else null) ?: continue
@@ -157,6 +183,50 @@ class LocalPickerFragment : Fragment(R.layout.fragment_drive_picker) {
         }
     }
 
+    private var newFolder: Button? = null
+
+    /** Devolve a pasta aberta para quem pediu (a tela confere se serve). */
+    private fun pickCurrent() {
+        val p = paths.lastOrNull() ?: return
+        val act = activity ?: return
+        act.setResult(android.app.Activity.RESULT_OK, android.content.Intent().putExtra(FolderPickActivity.EXTRA_PATH, p))
+        act.finish()
+    }
+
+    private fun askNewFolder() {
+        val dir = paths.lastOrNull() ?: return
+        val ctx = requireContext()
+        val input = android.widget.EditText(ctx).apply {
+            setSingleLine()
+            setHint(R.string.new_folder)
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(ctx).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setTitle(R.string.new_folder)
+            .setView(box)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isEmpty() || name == "." || name == ".." || name.any { it in "/\\:*?\"<>|" }) {
+                    Toast.makeText(ctx, R.string.offline_dest_bad_name, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val f = File(dir, name)
+                Bg.run({ f.isDirectory || f.mkdirs() }) { res ->
+                    if (res.getOrNull() != true) {
+                        Toast.makeText(ctx.applicationContext, R.string.offline_dest_cant_write, Toast.LENGTH_SHORT).show()
+                    } else if (view != null) {
+                        enter(f.absolutePath, name)
+                    }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     private class Entry(val path: String, val name: String, val icon: Int)
 
     private class PickAdapter(private val onClick: (String, String) -> Unit) : RecyclerView.Adapter<PickAdapter.VH>() {
@@ -194,8 +264,12 @@ class LocalPickerFragment : Fragment(R.layout.fragment_drive_picker) {
         }
     }
 
-    private companion object {
-        const val S_PATHS = "paths"
-        const val S_NAMES = "names"
+    companion object {
+        private const val S_PATHS = "paths"
+        private const val S_NAMES = "names"
+        private const val ARG_PICK = "pick"
+
+        /** Modo "escolher uma pasta" ([FolderPickActivity]). */
+        fun forPick() = LocalPickerFragment().apply { arguments = Bundle().apply { putBoolean(ARG_PICK, true) } }
     }
 }

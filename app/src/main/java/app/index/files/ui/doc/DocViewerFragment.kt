@@ -281,6 +281,7 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
         Log.w("Index", "documento ${session?.item?.name}", e)
         if (e is AuthRequired) {
             (activity as? MainActivity)?.askConnect()
+            (activity as? app.index.files.ui.ModuleWindow)?.askConnect()
             close()
             return
         }
@@ -375,6 +376,9 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
             fm.beginTransaction().replace(R.id.viewer_host, DocViewerFragment(), TAG).commit()
             return true
         }
+
+        /** Um dos formatos que o leitor entende. */
+        fun canOpen(item: FileItem): Boolean = DocKind.of(item) != null
 
         fun find(act: FragmentActivity): DocViewerFragment? =
             act.supportFragmentManager.findFragmentByTag(TAG) as? DocViewerFragment

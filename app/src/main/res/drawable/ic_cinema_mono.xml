@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versão de uma cor (ícones temáticos, Android 13+). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M32,50h44q4,0 4,4v22q0,4 -4,4h-44q-4,0 -4,-4v-22q0,-4 4,-4zM47,57v17l14,-8.5z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M28.00,40.00L78.00,31.00L79.59,39.86L29.59,48.86zM37.84,38.23L43.75,37.17L41.40,46.73L35.50,47.79zM49.65,36.10L55.56,35.04L53.21,44.61L47.31,45.67zM61.46,33.98L67.37,32.91L65.02,42.48L59.12,43.54zM73.27,31.85L79.18,30.79L76.84,40.35L70.93,41.42z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M29.5,44h49q1.5,0 1.5,1.5v2q0,1.5 -1.5,1.5h-49q-1.5,0 -1.5,-1.5v-2q0,-1.5 1.5,-1.5z" />
+</vector>

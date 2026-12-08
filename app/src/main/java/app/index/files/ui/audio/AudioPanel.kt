@@ -141,7 +141,7 @@ class AudioPanel(private val f: AudioFragment, root: View) {
             for (p in res.getOrNull().orEmpty()) {
                 val n = f.resources.getQuantityString(R.plurals.audio_n_tracks, p.count, p.count)
                 rows.add(
-                    Row(R.drawable.ic_queue_music, p.name, if (p.autoGenre.isNotEmpty()) f.getString(R.string.genre_auto_sub, n) else n, false,
+                    Row(R.drawable.ic_queue_music, p.name, if (p.fromFolder) f.getString(R.string.folder_pl_sub, n) else if (p.autoGenre.isNotEmpty()) f.getString(R.string.genre_auto_sub, n) else n, false,
                         click = {
                             openPlaylist = p
                             refresh()

@@ -24,9 +24,22 @@ class WaveformView(context: Context) : View(context) {
         fun onCutSelected(index: Int)
         /** Arrastando: posição e nível do ajuste fino (0 = normal; n = 1/2^n). [level] -1 = soltou. */
         fun onFine(ms: Long, level: Int)
+        /** Toque simples (sem arrastar) em [ms], fora dos cortes. */
+        fun onTap(ms: Long) {}
     }
 
     var listener: Listener? = null
+
+    /** Fundo no lugar da forma de onda (editor de vídeo: miniaturas). */
+    interface Painter {
+        fun draw(c: Canvas, left: Float, top: Float, right: Float, bottom: Float, viewStartMs: Double, viewSpanMs: Double)
+    }
+
+    var painter: Painter? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
 
     private var peaks = FloatArray(0)
     /** Pico de cada 10 ms (desenho com zoom). */
@@ -35,6 +48,12 @@ class WaveformView(context: Context) : View(context) {
     private var viewStart = 0.0
     private var viewSpan = 1.0
     val zoomed get() = viewSpan < durationMs - 1
+    /** Parte à vista (para quem desenha alinhado embaixo, como as faixas de efeitos). */
+    val viewStartMs get() = viewStart
+    val viewSpanMs get() = viewSpan
+    val edgePad get() = pad
+    /** Chamado a cada desenho (zoom, rolagem, trechos). */
+    var onDrawn: (() -> Unit)? = null
     var durationMs = 0L
         private set
     var startMs = 0L
@@ -57,6 +76,20 @@ class WaveformView(context: Context) : View(context) {
             invalidate()
         }
 
+    /** Editor de vídeo: divisões entre trechos, trechos apagados e o trecho selecionado. */
+    var bounds = LongArray(0)
+    var removed: List<LongArray> = emptyList()
+    var selA = -1L
+    var selB = -1L
+
+    fun setSegments(b: LongArray, rm: List<LongArray>, a: Long, z: Long) {
+        bounds = b
+        removed = rm
+        selA = a
+        selB = z
+        invalidate()
+    }
+
     private val dp = resources.displayMetrics.density
     private val barKept = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AMBER }
     private val barOut = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF555555.toInt() }
@@ -68,6 +101,11 @@ class WaveformView(context: Context) : View(context) {
     private val grip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt(); strokeWidth = 1.5f * dp }
     private val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); strokeWidth = 2 * dp }
     private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AMBER; style = Paint.Style.STROKE; strokeWidth = 2 * dp }
+    private val segLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); strokeWidth = 2 * dp }
+    private val segRemoved = Paint().apply { color = 0xB0000000.toInt() }
+    private val segRemovedX = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF44336.toInt(); strokeWidth = 1.5f * dp }
+    private val segSel = Paint().apply { color = 0x40FFC107 }
+    private val segSelEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC107.toInt(); strokeWidth = 3 * dp }
     private val overview = Paint().apply { color = 0x55FFFFFF }
     private val overviewWin = Paint().apply { color = AMBER }
     private val r = RectF()
@@ -224,12 +262,16 @@ class WaveformView(context: Context) : View(context) {
     private fun inCut(ms: Long) = cuts.any { ms >= it[0] && ms < it[1] }
 
     override fun onDraw(c: Canvas) {
+        onDrawn?.invoke()
         val h = height.toFloat()
         val top = 6 * dp
         val bottom = h - 6 * dp
         val mid = (top + bottom) / 2
         val usable = width - 2 * pad
-        if (peaks.isNotEmpty() && usable > 0) {
+        val pt = painter
+        if (pt != null && usable > 0 && durationMs > 0) {
+            pt.draw(c, pad, top, width - pad, bottom, viewStart, viewSpan)
+        } else if (peaks.isNotEmpty() && usable > 0) {
             val bw = 3 * dp
             val gap = 1.5f * dp
             val n = (usable / (bw + gap)).toInt().coerceAtLeast(1)
@@ -262,6 +304,28 @@ class WaveformView(context: Context) : View(context) {
                 c.drawCircle(a, top + 2 * dp, 6 * dp, cutEdge)
                 c.drawCircle(b, bottom - 2 * dp, 6 * dp, cutEdge)
             }
+        }
+        // Trechos (editor de vídeo): apagados riscados, o selecionado em destaque, divisões.
+        for (rm in removed) {
+            val a = xOf(rm[0])
+            val b = xOf(rm[1])
+            c.drawRect(a, top, b, bottom, segRemoved)
+            c.drawLine(a, top, b, bottom, segRemovedX)
+            c.drawLine(a, bottom, b, top, segRemovedX)
+        }
+        if (selA >= 0 && selB > selA) {
+            val a = xOf(selA)
+            val b = xOf(selB)
+            c.drawRect(a, 0f, b, h, segSel)
+            c.drawLine(a, 0f, a, h, segSelEdge)
+            c.drawLine(b, 0f, b, h, segSelEdge)
+            c.drawLine(a, 1.5f * dp, b, 1.5f * dp, segSelEdge)
+            c.drawLine(a, h - 1.5f * dp, b, h - 1.5f * dp, segSelEdge)
+        }
+        for (ms in bounds) {
+            val x = xOf(ms)
+            c.drawLine(x, top, x, bottom, segLine)
+            c.drawCircle(x, top + 3 * dp, 3 * dp, segLine)
         }
         // Começo e fim cortados: escurece fora e põe as alças.
         val sx = xOf(startMs)
@@ -413,6 +477,7 @@ class WaveformView(context: Context) : View(context) {
                         if (selectedCut >= 0) select(-1)
                         playheadMs = ms
                         listener?.onSeek(ms)
+                        listener?.onTap(ms)
                     }
                 } else if (drag != DRAG_NONE) {
                     listener?.onRangeChanged(true)

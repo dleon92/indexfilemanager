@@ -272,8 +272,9 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         // Depois do DragSelect e da pinça: eles têm prioridade quando ativos.
         pull = PullRefresh(
             list, view.findViewById(R.id.pull), view.findViewById(R.id.pull_icon), view.findViewById(R.id.pull_spinner),
+            view.findViewById(R.id.pull_text),
             enabled = { !randomActive && root != null },
-            onRefresh = { revalidate(force = true) },
+            onRefresh = { userRefresh() },
         )
         ScrollLabels.setup(list, view.findViewById(R.id.fast_scroller), adapter) {
             (spec ?: defaultSpec()).by
@@ -371,6 +372,27 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         (activity as? MainActivity)?.refreshNavPane() // painel lateral: "Fotos · últimos 7 dias"
         requireActivity().invalidateOptionsMenu()
         revalidate()
+    }
+
+    /** A sincronização offline foi iniciada pelo puxar para atualizar (o painel avisa no fim). */
+    private var pullSynced = false
+
+    /**
+     * Puxar para atualizar (ou F5): lista a pasta de novo e, numa pasta do Drive mantida offline,
+     * também sincroniza (envia o que mudou na pasta pública e baixa o que mudou no Drive).
+     */
+    private fun userRefresh() {
+        pullSynced = false
+        val r = root
+        val folder = ids.lastOrNull()
+        if (r != null && folder != null && r.isDrive && !r.isDriveRecent && vault == null && !randomActive) {
+            val ctx = requireContext().applicationContext
+            if (offline.isMarked(ctx, folder) && offline.network(ctx) == offline.RESULT_OK) {
+                offline.sync(ctx)
+                pullSynced = true
+            }
+        }
+        revalidate(force = true)
     }
 
     /** [force]: puxar para atualizar (o Drive lista de novo mesmo com a cópia salva em dia). */
@@ -550,7 +572,20 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             if (g != gen || view == null) return@run
             list.removeCallbacks(showProgress)
             list.removeCallbacks(showRefreshing)
-            pull.setRefreshing(false)
+            // Resultado no painel de "puxar para atualizar" (só quando o usuário pediu).
+            val shown = pull.finish(
+                res.fold(
+                    { out ->
+                        when {
+                            pullSynced -> PullRefresh.SYNCING
+                            out is Fresh && out.changed -> PullRefresh.UPDATED
+                            else -> PullRefresh.UNCHANGED
+                        }
+                    },
+                    { e -> if (r.isDrive && PullRefresh.isOffline(list, e)) PullRefresh.OFFLINE else PullRefresh.FAILED },
+                ),
+            )
+            pullSynced = false
             progress.visibility = View.GONE
             res.onSuccess { out ->
                 val f = out as? Fresh ?: run {
@@ -582,7 +617,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 }
                 showEmpty(if (f.items.isEmpty()) R.string.folder_empty else 0)
                 applyPendingCursor()
-            }.onFailure { e -> onListFailed(e, folder) }
+            }.onFailure { e -> onListFailed(e, folder, quiet = shown) }
             requireActivity().invalidateOptionsMenu()
         }
     }
@@ -591,7 +626,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
      * Falha na revalidação. Drive sem rede/conta: se o cache já está na tela,
      * continua navegável (só avisa); senão mostra o motivo com uma ação.
      */
-    private fun onListFailed(e: Throwable, folder: String) {
+    private fun onListFailed(e: Throwable, folder: String, quiet: Boolean = false) {
         Log.w(TAG, "falha ao listar", e)
         val r = root ?: return
         val main = activity as MainActivity
@@ -600,7 +635,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             val auth = e is AuthRequired
             if (cached) {
                 if (auth) main.askConnect()
-                else if (SystemClock.elapsedRealtime() - lastOfflineToast > OFFLINE_TOAST_MS) {
+                else if (!quiet && SystemClock.elapsedRealtime() - lastOfflineToast > OFFLINE_TOAST_MS) {
                     // Navegando sem rede: avisa uma vez, não a cada pasta aberta.
                     lastOfflineToast = SystemClock.elapsedRealtime()
                     Toast.makeText(requireContext(), R.string.drive_offline_cached, Toast.LENGTH_SHORT).show()
@@ -731,16 +766,20 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             if (start >= 0) {
                 val recent = root?.isRecent == true
                 val folder = ids.lastOrNull()
-                app.index.files.ui.viewer.ViewerFragment.open(
-                    requireActivity(), photos, start, { source },
-                    parentFor = { if (recent) it.parentId.ifEmpty { null } else folder },
-                    onChanged = { if (view != null) load(lm.onSaveInstanceState()) },
-                ) onClose@{ last ->
-                    if (view == null) return@onClose
-                    val p = adapter.items.indexOfFirst { it.id == last.id }
-                    if (p >= 0 && (p < lm.findFirstCompletelyVisibleItemPosition() || p > lm.findLastCompletelyVisibleItemPosition())) {
-                        lm.scrollToPositionWithOffset(p, list.height / 3)
+                val src = source
+                app.index.files.ui.ModuleWindow.start(requireActivity(), app.index.files.ui.viewer.PhotoWindow::class.java, vault != null) { a ->
+                    app.index.files.ui.viewer.ViewerFragment.open(
+                        a, photos, start, { src },
+                        parentFor = { if (recent) it.parentId.ifEmpty { null } else folder },
+                        onChanged = { if (view != null) load(lm.onSaveInstanceState()) },
+                    ) onClose@{ last ->
+                        if (view == null) return@onClose
+                        val p = adapter.items.indexOfFirst { it.id == last.id }
+                        if (p >= 0 && (p < lm.findFirstCompletelyVisibleItemPosition() || p > lm.findLastCompletelyVisibleItemPosition())) {
+                            lm.scrollToPositionWithOffset(p, list.height / 3)
+                        }
                     }
+                    true
                 }
                 return
             }
@@ -751,14 +790,23 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             return
         }
         // Vídeos: player do app (legendas com o mesmo nome vêm da pasta).
-        if (item.inPlayer && prefs.internalPlayer &&
-            app.index.files.ui.video.VideoFragment.open(
-                requireActivity(), item, source, adapter.items,
-                if (root?.isRecent == true) item.parentId.ifEmpty { null } else ids.lastOrNull(),
-            )
-        ) return
-        // Documentos (PDF, Office, LibreOffice, textos): leitor do app.
-        if (prefs.internalDocs && app.index.files.ui.doc.DocViewerFragment.open(requireActivity(), item, source)) return
+        if (item.inPlayer && prefs.internalPlayer && app.index.files.ui.video.VideoFragment.canPlay(item, source)) {
+            val src = source
+            val siblings = adapter.items.toList()
+            val parent = if (root?.isRecent == true) item.parentId.ifEmpty { null } else ids.lastOrNull()
+            app.index.files.ui.ModuleWindow.start(requireActivity(), app.index.files.ui.video.VideoWindow::class.java, vault != null) { a ->
+                app.index.files.ui.video.VideoFragment.open(a, item, src, siblings, parent)
+            }
+            return
+        }
+        // Documentos (PDF, Office, LibreOffice, textos): leitor do app, em janela própria.
+        if (prefs.internalDocs && app.index.files.ui.doc.DocViewerFragment.canOpen(item)) {
+            val src = source
+            app.index.files.ui.ModuleWindow.start(requireActivity(), app.index.files.ui.doc.DocActivity::class.java, vault != null) { a ->
+                app.index.files.ui.doc.DocViewerFragment.open(a, item, src)
+            }
+            return
+        }
         FileOpener.open(this, source, item)
     }
 
@@ -771,7 +819,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         val cover = folderCover()
         val start = audios.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
         app.index.files.audio.AudioPlayer.play(requireContext(), audios.map { QueueEntry(Track.of(r.id, it), cover) }, start)
-        app.index.files.ui.audio.AudioFragment.open(requireActivity())
+        app.index.files.ui.audio.AudioActivity.player(requireActivity())
     }
 
     /** Músicas da pasta aberta e das subpastas (Recentes: as da lista na tela). */
@@ -785,7 +833,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 return
             }
             app.index.files.audio.AudioPlayer.play(ctx, audios.map { QueueEntry(Track.of(r.id, it)) }, 0, shuffle)
-            app.index.files.ui.audio.AudioFragment.open(requireActivity())
+            app.index.files.ui.audio.AudioActivity.player(requireActivity())
             return
         }
         val folder = ids.last()
@@ -798,7 +846,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             }
             val start = if (shuffle == true) e.indices.random() else 0
             app.index.files.audio.AudioPlayer.play(ctx, e, start, shuffle)
-            activity?.let { app.index.files.ui.audio.AudioFragment.open(it) }
+            activity?.let { app.index.files.ui.audio.AudioActivity.player(it) }
         }
     }
 
@@ -861,7 +909,8 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 menu.findItem(R.id.sel_rename)?.isVisible = edit && selected.size == 1
                 menu.findItem(R.id.sel_copy)?.isVisible = edit && any
                 menu.findItem(R.id.sel_move)?.isVisible = edit && any
-                menu.findItem(R.id.sel_delete)?.isVisible = edit && any
+                // Excluir vale também no sorteio (itens de subpastas: cada um na pasta dele).
+                menu.findItem(R.id.sel_delete)?.isVisible = (edit || randomActive) && root?.isRecent != true && any
                 // Proteger: uma pasta só, fora de pasta protegida.
                 menu.findItem(R.id.sel_protect)?.isVisible =
                     edit && vault == null && root?.isRecent != true && selected.size == 1 && selectedItems().singleOrNull()?.isDir == true
@@ -876,9 +925,6 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 }
                 return
             }
-            RandomUi.bindButton(menu.findItem(R.id.action_random), { startRandom() }) {
-                RandomUi.panel(requireContext(), subfolders = true, positive = R.string.random_draw) { startRandom() }
-            }
             // Na seleção sorteada não há edição (os itens podem vir de subpastas).
             // Recentes é uma lista virtual: nada entra nela, e ela não está no índice (busca, sorteio, pré-carga).
             val recent = root?.isRecent == true
@@ -888,6 +934,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             for (id in intArrayOf(R.id.action_search, R.id.action_random, R.id.action_preload)) {
                 if (recent) menu.findItem(id)?.isVisible = false
             }
+            menu.findItem(R.id.action_duplicates)?.isVisible = !recent && !randomActive
             menu.findItem(R.id.action_recent_filter)?.apply {
                 isVisible = recent
                 // Linha entre "tipo de arquivo" e "período" (um grupo cada).
@@ -921,14 +968,18 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 isVisible = driveFolder && (here || !covered)
                 setTitle(if (here) R.string.offline_remove_folder else R.string.offline_keep_folder)
             }
+            menu.findItem(R.id.action_offline_where)?.isVisible = here
             menu.findItem(R.id.action_offline_sync)?.isVisible = driveFolder && covered && !offline.status.running
-            menu.findItem(R.id.action_music_menu)?.isVisible = vault == null && !randomActive && prefs.internalAudio
-            menu.findItem(R.id.action_shuffle_music)?.isVisible = !recent
-            menu.findItem(R.id.action_music_folder)?.isVisible = !recent
-            menu.findItem(R.id.action_open_player)?.isVisible = app.index.files.audio.AudioPlayer.hasQueue
-            val grid = adapter.grid
-            menu.findItem(R.id.action_bigger).isVisible = true // da lista, volta à grade
-            menu.findItem(R.id.action_smaller).isVisible = grid
+            // Músicas da pasta (dentro de "Mais opções").
+            val music = vault == null && !randomActive && prefs.internalAudio
+            menu.findItem(R.id.action_play_music)?.isVisible = music
+            menu.findItem(R.id.action_shuffle_music)?.isVisible = music && !recent
+            menu.findItem(R.id.action_music_folder)?.isVisible = music && !recent
+            menu.findItem(R.id.action_music_home)?.isVisible = music
+            menu.findItem(R.id.action_open_player)?.isVisible = music && app.index.files.audio.AudioPlayer.hasQueue
+            menu.findItem(R.id.action_select)?.isVisible = !randomActive
+            // "Mais opções" saiu do ⋮ a pedido (v0.33); os itens ficam guardados no XML, escondidos.
+            menu.findItem(R.id.action_more)?.isVisible = false
             val s = spec ?: defaultSpec()
             menu.findItem(
                 when (s.by) {
@@ -959,9 +1010,11 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 R.id.action_scan -> startScan()
                 R.id.action_select -> startSelection(null)
                 R.id.action_preload -> startPreload()
+                R.id.action_duplicates -> askDuplicates()
                 R.id.sel_protect -> protectSelected()
                 R.id.sel_offline -> offlineSelected()
                 R.id.action_offline_folder -> offlineFolder()
+                R.id.action_offline_where -> if (ids.isNotEmpty()) OfflineDest.change(requireActivity(), ids.last())
                 R.id.action_offline_sync -> offline.sync(requireContext())
                 R.id.sel_playlist -> root?.let { r ->
                     app.index.files.ui.audio.PlaylistUi.addTo(requireActivity(), selectedItems().map { Track.of(r.id, it) }) { endSelection() }
@@ -1000,8 +1053,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 R.id.recent_7 -> setRecentFilter(days = 7)
                 R.id.recent_30 -> setRecentFilter(days = 30)
                 R.id.recent_90 -> setRecentFilter(days = 90)
-                R.id.action_bigger -> zoom.step(+1)
-                R.id.action_smaller -> zoom.step(-1)
+                R.id.action_random -> RandomUi.panel(requireContext(), subfolders = true, positive = R.string.random_draw) { startRandom() }
                 else -> return false
             }
             return true
@@ -1056,11 +1108,11 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             alt && k == KeyEvent.KEYCODE_DPAD_LEFT -> goTo(ids.size - 2)
             alt && k == KeyEvent.KEYCODE_DPAD_RIGHT -> forward()
             alt && k == KeyEvent.KEYCODE_ENTER -> targets().firstOrNull()?.let { showProperties(it) }
-            k == KeyEvent.KEYCODE_FORWARD_DEL -> if (!randomActive) onTargets { deleteSelected() }
+            k == KeyEvent.KEYCODE_FORWARD_DEL -> onTargets { deleteSelected() }
             k == KeyEvent.KEYCODE_F2 -> if (!randomActive) onTargets(single = true) { renameSelected() }
             k == KeyEvent.KEYCODE_F5 -> {
-                pull.setRefreshing(true)
-                revalidate(force = true)
+                pull.startManual()
+                userRefresh()
             }
             (shift && k == KeyEvent.KEYCODE_F10) || k == KeyEvent.KEYCODE_MENU -> {
                 val item = cursorItem() ?: return false
@@ -1407,6 +1459,13 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         val remove = items.all { offline.isMarked(appCtx, it.id) }
         val parent = ids.last()
         val path = names.drop(1).joinToString("/")
+        // Uma pasta só: pergunta onde guardar (privada ou pública).
+        if (!remove && items.size == 1 && items[0].isDir) {
+            OfflineDest.choose(requireActivity(), null) { mode, dest, upload ->
+                Bg.run({ offline.pin(appCtx, r.id, parent, path, items, mode, dest, upload) }) { offlineStarted(appCtx) }
+            }
+            return
+        }
         Bg.run({
             if (remove) offline.unpin(appCtx, items.map { it.id }) else offline.pin(appCtx, r.id, parent, path, items).let { -1 }
         }) { res ->
@@ -1432,14 +1491,19 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             return
         }
         val name = names.last()
-        Bg.run({
-            if (ids.size == 1) {
-                offline.pinRoot(appCtx, r.id, id, name)
-            } else {
-                val folder = FileItem(id, name, "", 0, 0, true)
-                offline.pin(appCtx, r.id, ids[ids.size - 2], names.drop(1).dropLast(1).joinToString("/"), listOf(folder))
-            }
-        }) { offlineStarted(appCtx) }
+        val parentId = if (ids.size > 1) ids[ids.size - 2] else ""
+        val parentPath = names.drop(1).dropLast(1).joinToString("/")
+        val isRoot = ids.size == 1
+        OfflineDest.choose(requireActivity(), null) { mode, dest, upload ->
+            Bg.run({
+                if (isRoot) {
+                    offline.pinRoot(appCtx, r.id, id, name, mode, dest, upload)
+                } else {
+                    val folder = FileItem(id, name, "", 0, 0, true)
+                    offline.pin(appCtx, r.id, parentId, parentPath, listOf(folder), mode, dest, upload)
+                }
+            }) { offlineStarted(appCtx) }
+        }
     }
 
     private fun offlineStarted(appCtx: android.content.Context) {
@@ -1514,6 +1578,10 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         val items = selectedItems()
         val r = root ?: return
         if (items.isEmpty()) return
+        if (randomActive) {
+            deleteFromRandom(r, items)
+            return
+        }
         withWrite {
             AlertDialog.Builder(requireContext())
                 .setTitle(resources.getQuantityString(R.plurals.delete_title, items.size, items.size))
@@ -1524,6 +1592,81 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
+        }
+    }
+
+    /** Duplicados: onde (nesta pasta com as subpastas, ou em todas) e o quê (idênticos ou parecidos). */
+    private fun askDuplicates() {
+        val r = root ?: return
+        val folder = ids.lastOrNull() ?: return
+        val main = activity as MainActivity
+        val ctx = requireContext()
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        fun header(t: Int) = TextView(ctx).apply {
+            setText(t)
+            setTextAppearance(R.style.TextAppearance_Index_Secondary)
+            setPadding(0, pad / 2, 0, 0)
+        }
+        fun group(vararg labels: String) = android.widget.RadioGroup(ctx).apply {
+            for ((i, l) in labels.withIndex()) addView(android.widget.RadioButton(ctx).apply { id = 100 + i; text = l })
+            check(100)
+        }
+        val v = vault
+        // Dentro de uma pasta bloqueada, "todas" é a pasta bloqueada inteira (as outras pastas ficam de fora).
+        val where = group(
+            getString(R.string.dup_here, names.lastOrNull() ?: r.alias),
+            if (v != null) getString(R.string.dup_whole_locked, v.name) else getString(R.string.dup_everywhere),
+        )
+        val what = group(getString(R.string.dup_mode_same), getString(R.string.dup_mode_similar))
+        val hint = TextView(ctx).apply {
+            setText(R.string.dup_mode_similar_hint)
+            setTextAppearance(R.style.TextAppearance_Index_Secondary)
+            textSize = 12.5f
+            visibility = View.GONE
+        }
+        what.setOnCheckedChangeListener { _, id -> hint.visibility = if (id == 101) View.VISIBLE else View.GONE }
+        box.addView(header(R.string.dup_where))
+        box.addView(where)
+        box.addView(header(R.string.dup_what))
+        box.addView(what)
+        box.addView(hint)
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.dup_title)
+            .setView(android.widget.ScrollView(ctx).apply { addView(box) })
+            .setPositiveButton(R.string.dup_search) { _, _ ->
+                val similar = what.checkedRadioButtonId == 101
+                val here = where.checkedRadioButtonId == 100
+                main.push(
+                    when {
+                        v != null -> DuplicatesFragment.newInstance(r.id, if (here) folder else v.folderId, similar, v.id)
+                        here -> DuplicatesFragment.newInstance(r.id, folder, similar)
+                        else -> DuplicatesFragment.newInstance(0, null, similar)
+                    },
+                )
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Sorteio: os itens podem ser de subpastas; tira da tela só o que saiu de fato. */
+    private fun deleteFromRandom(r: Root, items: List<FileItem>) {
+        val parentPath = names.drop(1).joinToString("/")
+        for (it in items) if (it.parentId.isEmpty()) {
+            // Da própria pasta (a listagem não traz a pasta de cada item).
+            it.rootId = r.id
+            it.parentId = ids.last()
+            it.parentPath = parentPath
+        }
+        ScatterDelete.confirm(activity as MainActivity, items, vault) { gone ->
+            if (view == null || !randomActive) return@confirm
+            val keep = { it: FileItem -> ScatterDelete.key(it) !in gone && !(it.parentId.isEmpty() && "${r.id}:${it.id}" in gone) }
+            randomPool = randomPool.filter(keep)
+            randomFull = randomFull.filter(keep)
+            showRandom(randomShown.filter(keep))
         }
     }
 

@@ -18,15 +18,29 @@
         android:title="@string/music_home"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_cinema"
+        android:title="@string/win_cinema"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_photo_edit"
+        android:title="@string/win_photo_editor"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_video_edit"
+        android:title="@string/ve_title"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_manage"
         android:title="@string/manage_folders"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_protected"
         android:title="@string/protected_folders"
+        android:visible="false"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_downloads"
+        android:orderInCategory="900"
         android:title="@string/dl_menu"
         app:showAsAction="never" />
     <item

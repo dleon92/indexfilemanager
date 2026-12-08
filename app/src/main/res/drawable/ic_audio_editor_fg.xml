@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Frente do ícone do editor de músicas: onda sonora com um lápis âmbar (área segura: 66dp centrais). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#ECEAFB" android:pathData="M29,26h36q5,0 5,5v30q0,5 -5,5h-36q-5,0 -5,-5v-30q0,-5 5,-5z" />
+    <path android:fillColor="#534AB7" android:pathData="M30,30h34q2,0 2,2v28q0,2 -2,2h-34q-2,0 -2,-2v-28q0,-2 2,-2z" />
+    <path android:fillColor="#5DCAA5" android:pathData="M29.4,40h3.2v12h-3.2zM34.4,35h3.2v22h-3.2zM39.4,30h3.2v32h-3.2zM44.4,37h3.2v18h-3.2zM49.4,33h3.2v26h-3.2zM54.4,39h3.2v14h-3.2zM59.4,42h3.2v8h-3.2z" />
+    <path android:fillColor="#1B1830" android:pathData="M50.23,85.77L64.02,83.29L90.72,56.60L79.40,45.28L52.71,71.98z" />
+    <path android:fillColor="#F3D9A4" android:pathData="M52.00,84.00L61.90,81.17L54.83,74.10z" />
+    <path android:fillColor="#1B1830" android:pathData="M52.00,84.00L55.85,82.90L53.10,80.15z" />
+    <path android:fillColor="#FFB020" android:pathData="M61.90,81.17L81.88,61.19L74.81,54.12L54.83,74.10z" />
+    <path android:fillColor="#ED93B1" android:pathData="M82.59,60.49L87.54,55.54L80.46,48.46L75.51,53.41z" />
+</vector>

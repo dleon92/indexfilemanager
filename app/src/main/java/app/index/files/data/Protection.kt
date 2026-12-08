@@ -13,13 +13,13 @@ object Protection {
      * Protege a pasta (raiz: [ids] com um elemento). Some na hora do banco comum (listagem
      * em cache, busca, contagens) e as miniaturas comuns dela são apagadas.
      */
-    fun protect(ctx: Context, r: Root, ids: List<String>, names: List<String>, method: Int, pw: PasswordRec?): VaultEntry {
+    fun protect(ctx: Context, r: Root, ids: List<String>, names: List<String>, method: Int, pw: PasswordRec?, fixed: Boolean = false): VaultEntry {
         val cache = ListingCache(ctx)
         val folderId = ids.last()
         val thumbs = ThumbnailManager.get(ctx)
         val src = Roots.source(ctx, r)
         thumbs.forget(src, cache.filesUnder(r.id, folderId))
-        val e = Vault.protect(ctx, r, ids, names, method, pw)
+        val e = Vault.protect(ctx, r, ids, names, method, pw, fixed)
         if (ids.size == 1) {
             cache.clearRoot(r.id)
             Roots.setCount(ctx, r.id, -1)
@@ -40,6 +40,7 @@ object Protection {
 
     /** Remove a proteção: apaga o índice e as miniaturas cifradas e devolve a pasta ao índice comum. */
     fun unprotect(ctx: Context, e: VaultEntry) {
+        if (e.fixed) throw java.io.IOException("pasta fixa") // nunca é desbloqueada
         Vault.unprotect(ctx, e.id)
         VaultIndex.drop(e.id)
         val r = Roots.get(ctx, e.rootId) ?: return

@@ -116,6 +116,10 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         title.isSelected = true // letreiro corrido em nomes longos
         panel = AudioPanel(this, view)
 
+        // Título, artista ou álbum: ir para a página do artista ou do álbum.
+        title.setOnClickListener { goTo(it) }
+        artist.setOnClickListener { goTo(it) }
+        album.setOnClickListener { goTo(it) }
         view.findViewById<View>(R.id.audio_back).setOnClickListener { close() }
         view.findViewById<View>(R.id.audio_library).setOnClickListener { panel.show(AudioPanel.TAB_QUEUE) }
         view.findViewById<View>(R.id.audio_more).setOnClickListener { showMore(it) }
@@ -182,6 +186,7 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         }
         root.post(tick)
         (activity as? MainActivity)?.refreshAudioBar()
+        (activity as? AudioActivity)?.refreshMini()
     }
 
     /** Girou a tela (a Activity trata a rotação): refaz a tela com o layout da orientação nova. */
@@ -481,7 +486,7 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         pm.menu.add(0, 2, 1, R.string.audio_save_queue).isEnabled = has
         pm.menu.add(0, 5, 2, sleepLabel()).isEnabled = has
         if (canEdit()) pm.menu.add(0, 6, 2, R.string.ae_open)
-        if (activity is MainActivity) pm.menu.add(0, 4, 3, R.string.music_home)
+        if (activity is AudioActivity && MusicHomeFragment.find(requireActivity()) == null && !app.index.files.security.AppLock.needsUnlock(requireContext())) pm.menu.add(0, 4, 3, R.string.music_home)
         pm.menu.add(0, 3, 4, R.string.audio_stop)
         pm.setOnMenuItemClickListener { mi ->
             when (mi.itemId) {
@@ -490,9 +495,8 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
                 5 -> showSleepTimer()
                 6 -> openEditor()
                 4 -> {
-                    val act = requireActivity() as MainActivity
+                    (requireActivity() as? AudioActivity)?.openHome()
                     close()
-                    act.openMusicHome()
                 }
                 3 -> {
                     AudioPlayer.stop(requireContext())
@@ -570,7 +574,39 @@ class AudioFragment : Fragment(), MainActivity.KeyTarget {
         val act = activity ?: return
         val fm = parentFragmentManager
         if (!fm.isStateSaved && isAdded) fm.beginTransaction().remove(this).commitNow()
-        if (act is AudioActivity) act.finish() else (act as? MainActivity)?.refreshAudioBar()
+        if (act is AudioActivity) act.playerClosed() else (act as? MainActivity)?.refreshAudioBar()
+    }
+
+    /** "Ir para o artista" / "Ir para o álbum" da música atual (só as da biblioteca). */
+    private fun goTo(anchor: View) {
+        val act = activity as? AudioActivity ?: return
+        val t = controller?.currentMediaItem?.let { AudioPlayer.trackOf(it) } ?: return
+        if (app.index.files.security.AppLock.needsUnlock(act)) return
+        val ac = act.applicationContext
+        app.index.files.Bg.run({ app.index.files.data.music.MusicIndex(ac).byKey(t.rootId, t.docId) }) { res ->
+            if (view == null) return@run
+            val m = res.getOrNull()
+            if (m == null || (m.artistKey.isEmpty() && m.albumKey.isEmpty())) {
+                android.widget.Toast.makeText(ac, R.string.player_not_in_library, android.widget.Toast.LENGTH_SHORT).show()
+                return@run
+            }
+            val artistName = m.mainArtist.ifEmpty { m.artist }
+            val pm = PopupMenu(requireContext(), anchor)
+            if (m.artistKey.isNotEmpty()) pm.menu.add(0, 1, 0, getString(R.string.player_go_artist, artistName))
+            if (m.albumKey.isNotEmpty()) pm.menu.add(0, 2, 1, getString(R.string.player_go_album, m.album))
+            pm.setOnMenuItemClickListener { mi ->
+                // Página de músicas por baixo; o player fecha e mostra a página.
+                act.openHome()
+                val home = MusicHomeFragment.find(act)
+                when (mi.itemId) {
+                    1 -> home?.openArtist(m.artistKey, artistName)
+                    2 -> home?.openAlbum(m.albumKey)
+                }
+                close()
+                true
+            }
+            pm.show()
+        }
     }
 
     /** A música atual é um arquivo que o editor de áudio pode alterar? */

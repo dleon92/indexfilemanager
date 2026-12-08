@@ -9,6 +9,7 @@ media3 = "1.8.0"
 docScanner = "16.0.0"
 libtorrent4j = "2.1.0-39"
 jump3r = "1.0.5"
+camerax = "1.7.0"
 
 [libraries]
 # Única dependência "pesada" permitida: AuthorizationClient (OAuth do Google Drive).
@@ -40,6 +41,16 @@ libtorrent4j-arm = { group = "org.libtorrent4j", name = "libtorrent4j-android-ar
 # jump3r é a LAME portada para Java puro (LGPL v2.1+, sem bibliotecas nativas). Só os módulos de
 # codificação são usados (a classe LameEncoder depende de javax.sound, ausente no Android).
 jump3r = { group = "de.sciss", name = "jump3r", version.ref = "jump3r" }
+# Editor de vídeo (v0.33): corte preciso, juntar clipes, girar/espelhar, recortar, cores, texto,
+# velocidade, música de fundo, compressão e HDR→SDR com o codificador do aparelho (MediaCodec).
+# Biblioteca oficial do Google, sem código nativo (o FFmpeg somaria dezenas de MB). O corte
+# rápido (sem recodificar) usa MediaExtractor + MediaMuxer da plataforma.
+media3-transformer = { group = "androidx.media3", name = "media3-transformer", version.ref = "media3" }
+camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+camerax-video = { group = "androidx.camera", name = "camera-video", version.ref = "camerax" }
+camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+media3-effect = { group = "androidx.media3", name = "media3-effect", version.ref = "media3" }
 
 [plugins]
 # AGP 9 já traz o Kotlin embutido: não é preciso aplicar o plugin kotlin-android.

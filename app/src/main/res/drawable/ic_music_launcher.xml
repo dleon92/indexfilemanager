@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da janela do Index Music (diferencia nos apps recentes e no "Abrir com"): o mesmo disco
+     de vinil sobre o âmbar do atalho de músicas. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_vibes_bg" />
+    <foreground android:drawable="@drawable/ic_vibes_fg" />
+    <monochrome android:drawable="@drawable/ic_music_mono" />
+</adaptive-icon>

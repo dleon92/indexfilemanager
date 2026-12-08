@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Frente do ícone (área segura: 66dp centrais de 108dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#ECEAFB" android:pathData="M36,26h28l14,14v40a4,4 0,0 1,-4 4H36a4,4 0,0 1,-4 -4V30a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#C9C4F0" android:pathData="M64,26v10a4,4 0,0 0,4 4h10z" />
+    <path android:fillColor="#FFB020" android:pathData="M41.5,47h18q2.5,0 2.5,2.5v0q0,2.5 -2.5,2.5h-18q-2.5,0 -2.5,-2.5v-0q0,-2.5 2.5,-2.5z" />
+    <path android:fillColor="#534AB7" android:pathData="M40.5,57h29q1.5,0 1.5,1.5v0q0,1.5 -1.5,1.5h-29q-1.5,0 -1.5,-1.5v-0q0,-1.5 1.5,-1.5zM40.5,64h29q1.5,0 1.5,1.5v0q0,1.5 -1.5,1.5h-29q-1.5,0 -1.5,-1.5v-0q0,-1.5 1.5,-1.5zM40.5,71h18q1.5,0 1.5,1.5v0q0,1.5 -1.5,1.5h-18q-1.5,0 -1.5,-1.5v-0q0,-1.5 1.5,-1.5z" />
+</vector>

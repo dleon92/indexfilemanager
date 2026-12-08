@@ -133,13 +133,19 @@ object AppLock {
     /** A saída do app agora é para uma tela nossa (prompt, seletor do sistema): não conta. */
     fun inOwnFlow() = promptActive || SystemClock.elapsedRealtime() - ownFlowAt < OWN_FLOW_MS
 
+    /** Janelas do Index na tela (o Index e a do Index Music): trocar entre elas não é sair do app. */
+    @Volatile private var visible = 0
+
     /** A Activity saiu da tela (onStop). */
     fun onHidden() {
+        visible = (visible - 1).coerceAtLeast(0)
+        if (visible > 0) return
         hiddenAt = if (inOwnFlow()) 0L else SystemClock.elapsedRealtime()
     }
 
     /** A Activity voltou (onStart): rebloqueia se passou do tempo configurado. */
     fun onShown(ctx: Context) {
+        visible++
         val was = hiddenAt
         hiddenAt = 0L
         if (was > 0 && SystemClock.elapsedRealtime() - was >= RELOCK_MS[relockIndex(ctx)]) unlocked = false

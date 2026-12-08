@@ -95,6 +95,11 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean("thumbs_in_files", false)
         set(v) = sp.edit().putBoolean("thumbs_in_files", v).apply()
 
+    /** A apresentação da primeira abertura já apareceu (ou o app veio de uma atualização). */
+    var introDone: Boolean
+        get() = sp.getBoolean("intro_done", false)
+        set(v) = sp.edit().putBoolean("intro_done", v).apply()
+
     // ---- Pré-carga de miniaturas (fase 10) ----
 
     /** Drive: pré-carregar miniaturas só com Wi-Fi. */
@@ -169,6 +174,11 @@ class Prefs private constructor(private val sp: SharedPreferences) {
     var musicWeb: Boolean
         get() = sp.getBoolean("music_web", true)
         set(v) = sp.edit().putBoolean("music_web", v).apply()
+
+    /** Index Music: uma playlist automática para cada subpasta das pastas de leitura. */
+    var musicFolderPlaylists: Boolean
+        get() = sp.getBoolean("music_folder_playlists", false)
+        set(v) = sp.edit().putBoolean("music_folder_playlists", v).apply()
 
     /** Player de áudio: Player.REPEAT_MODE_OFF / _ONE / _ALL e modo aleatório. */
     var audioRepeat: Int
@@ -298,6 +308,14 @@ class Prefs private constructor(private val sp: SharedPreferences) {
     var driveOfflinePaused: Set<String>
         get() = sp.getStringSet("drive_offline_paused", null)?.toSet() ?: emptySet()
         set(v) = sp.edit().putStringSet("drive_offline_paused", HashSet(v)).apply()
+
+    /**
+     * Toda pasta pública já escolhida para o offline do Drive: nunca é apagada, nem quando fica
+     * vazia depois de desmarcar (a limpeza de subpastas vazias para nela).
+     */
+    var driveOfflineDests: Set<String>
+        get() = sp.getStringSet("drive_offline_dests", null)?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("drive_offline_dests", HashSet(v)).apply()
 
     var driveOfflineSyncedAt: Long
         get() = sp.getLong("drive_offline_synced", 0L)

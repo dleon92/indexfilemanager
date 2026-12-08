@@ -597,58 +597,9 @@ class DownloadsFragment : Fragment(R.layout.fragment_list) {
 
     // ---- Configurações ----
 
+    /** Configurações do gerenciador de atividades: categoria própria nas Configurações do Index. */
     private fun showSettings() {
-        val ctx = requireContext()
-        val partsOpts = intArrayOf(1, 2, 4, 8, 16)
-        val labels = arrayOf(
-            ctx.getString(R.string.dl_set_max, Downloads.maxActive(ctx)),
-            ctx.getString(R.string.dl_set_parts, Downloads.parts(ctx)),
-            ctx.getString(R.string.dl_set_dest, Downloads.destLabel(ctx, Downloads.dest(ctx).root, Downloads.dest(ctx).names)),
-            ctx.getString(R.string.dl_set_on_done, Downloads.onDoneLabels(ctx)[Downloads.onDone(ctx)]),
-        )
-        AlertDialog.Builder(ctx)
-            .setTitle(R.string.dl_settings)
-            .setItems(labels) { _, which ->
-                when (which) {
-                    0 -> {
-                        val opts = (1..5).map { it.toString() }.toTypedArray()
-                        AlertDialog.Builder(ctx)
-                            .setTitle(R.string.dl_set_max_title)
-                            .setSingleChoiceItems(opts, Downloads.maxActive(ctx) - 1) { d, i ->
-                                Downloads.setMaxActive(ctx, i + 1)
-                                d.dismiss()
-                                showSettings()
-                            }
-                            .show()
-                    }
-                    1 -> {
-                        val opts = partsOpts.map { ctx.resources.getQuantityString(R.plurals.dl_parts_n, it, it) }.toTypedArray()
-                        AlertDialog.Builder(ctx)
-                            .setTitle(R.string.dl_set_parts_title)
-                            .setMessage(null)
-                            .setSingleChoiceItems(opts, partsOpts.indexOf(Downloads.parts(ctx)).coerceAtLeast(0)) { d, i ->
-                                Downloads.setParts(ctx, partsOpts[i])
-                                d.dismiss()
-                                showSettings()
-                            }
-                            .show()
-                    }
-                    2 -> DestPicker.pick(requireActivity()) { d ->
-                        Downloads.setDest(ctx, d)
-                        if (isAdded) showSettings()
-                    }
-                    3 -> AlertDialog.Builder(ctx)
-                        .setTitle(R.string.dl_on_done_title)
-                        .setSingleChoiceItems(Downloads.onDoneLabels(ctx), Downloads.onDone(ctx)) { d, i ->
-                            Downloads.setOnDone(ctx, i)
-                            d.dismiss()
-                            showSettings()
-                        }
-                        .show()
-                }
-            }
-            .setPositiveButton(R.string.ok, null)
-            .show()
+        (requireActivity() as? SettingsHost)?.push(SettingsFragment.newInstance("downloads"))
     }
 
     companion object {

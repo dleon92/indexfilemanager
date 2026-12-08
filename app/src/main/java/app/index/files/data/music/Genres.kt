@@ -161,7 +161,7 @@ object Genres {
     /** Refaz todas as playlists automáticas (fim da varredura: músicas novas, tiradas ou com outro gênero). */
     fun refreshPlaylists(ctx: Context) {
         val db = AppDb.get(ctx).writableDatabase
-        val autos = db.rawQuery("SELECT id, auto_genre FROM playlists WHERE auto_genre<>''", null).use { c ->
+        val autos = db.rawQuery("SELECT id, auto_genre FROM playlists WHERE auto_genre<>'' AND auto_genre NOT LIKE '${FolderPlaylists.PREFIX}%'", null).use { c ->
             buildList { while (c.moveToNext()) add(c.getLong(0) to c.getString(1)) }
         }
         for ((id, key) in autos) runCatching { fill(ctx, id, key) }.onFailure { Log.w(TAG, "playlist automática", it) }
@@ -169,6 +169,9 @@ object Genres {
 
     /** Transforma em playlist comum (não é mais refeita a cada varredura). */
     fun detach(ctx: Context, playlistId: Long) {
+        // Playlist de pasta solta: a subpasta não ganha outra automática.
+        AppDb.get(ctx).readableDatabase.rawQuery("SELECT auto_genre FROM playlists WHERE id=?", arrayOf(playlistId.toString()))
+            .use { if (it.moveToFirst()) FolderPlaylists.dismiss(ctx, it.getString(0)) }
         AppDb.get(ctx).writableDatabase.update("playlists", ContentValues(1).apply { put("auto_genre", "") }, "id=?", arrayOf(playlistId.toString()))
     }
 

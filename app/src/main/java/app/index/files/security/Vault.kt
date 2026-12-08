@@ -22,6 +22,8 @@ class VaultEntry(
     val names: List<String>,
     var method: Int,
     var password: PasswordRec?,
+    /** Pasta fixa (a interna da câmera secreta): nasce bloqueada e não pode ser desbloqueada. */
+    val fixed: Boolean = false,
 ) {
     val folderId get() = ids.last()
     val name get() = names.last()
@@ -39,6 +41,7 @@ class VaultEntry(
         .put("names", JSONArray(names))
         .put("method", method)
         .apply { password?.let { put("pw", it.toJson()) } }
+        .apply { if (fixed) put("fixed", true) }
 
     companion object {
         fun fromJson(o: JSONObject): VaultEntry {
@@ -52,6 +55,7 @@ class VaultEntry(
                 names = List(names.length()) { names.getString(it) },
                 method = o.getInt("method"),
                 password = o.optJSONObject("pw")?.let(PasswordRec::fromJson),
+                fixed = o.optBoolean("fixed", false),
             )
         }
     }
@@ -200,6 +204,9 @@ object Vault {
         localPath(e.tag, e.folderId)?.trimEnd('/')?.plus("/")
     }
 
+    /** Caminho absoluto de um item do aparelho (pelo caminho ou SAF) da raiz [r]; null no Drive. */
+    fun localPathOf(r: Root, id: String): String? = localPath(tagOf(r), id)
+
     /** Caminho absoluto de uma pasta do armazenamento do aparelho (pelo caminho ou SAF); null no Drive. */
     private fun localPath(tag: String, id: String): String? = when (tag) {
         Roots.FILE -> id
@@ -230,13 +237,14 @@ object Vault {
 
     // ---- Alterações ----
 
-    fun protect(ctx: Context, r: Root, ids: List<String>, names: List<String>, method: Int, password: PasswordRec?): VaultEntry {
-        val e = VaultEntry(UUID.randomUUID().toString(), r.id, tagOf(r), ids, names, method, password)
+    fun protect(ctx: Context, r: Root, ids: List<String>, names: List<String>, method: Int, password: PasswordRec?, fixed: Boolean = false): VaultEntry {
+        val e = VaultEntry(UUID.randomUUID().toString(), r.id, tagOf(r), ids, names, method, password, fixed)
         update(ctx, entries = entries(ctx) + e)
         return e
     }
 
     fun unprotect(ctx: Context, id: String) {
+        if (entry(ctx, id)?.fixed == true) return // a pasta interna da câmera secreta fica sempre bloqueada
         update(ctx, entries = entries(ctx).filter { it.id != id })
         synchronized(open) { open.remove(id) }
         File(dir(ctx), id).deleteRecursively()
@@ -258,7 +266,7 @@ object Vault {
             val ids = e.ids.map { if (it == oldId) newId else if (it.startsWith("$oldId/")) newId + it.substring(oldId.length) else it }
             val names = e.names.toMutableList()
             if (e.ids[idx] == oldId) names[idx] = newName
-            VaultEntry(e.id, e.rootId, e.tag, ids, names, e.method, e.password)
+            VaultEntry(e.id, e.rootId, e.tag, ids, names, e.method, e.password, e.fixed)
         }
         if (changed) update(ctx, entries = out)
     }
@@ -352,11 +360,22 @@ object Vault {
         ctx.getSharedPreferences("lock", Context.MODE_PRIVATE).edit().putInt("vault_relock", i).apply()
 
     fun onHidden() {
+        visible = (visible - 1).coerceAtLeast(0)
+        if (visible > 0) return
         hiddenAt = if (AppLock.inOwnFlow()) 0L else SystemClock.elapsedRealtime()
     }
 
+    /** Janelas do Index na tela: trocar entre elas (Index, Cinema, Photo…) não é sair do app. */
+    @Volatile private var visible = 0
+
+    /** Uma janela de módulo ocultou as pastas: o Index fecha as telas delas ao voltar. */
+    @Volatile var uiClosePending = false
+
+    fun consumeUiClose(): Boolean = uiClosePending.also { uiClosePending = false }
+
     /** Volta ao app: true se as pastas foram ocultadas de novo (tempo esgotado). */
     fun onShown(ctx: Context): Boolean {
+        visible++
         val was = hiddenAt
         hiddenAt = 0L
         if (!anyOpen() || was == 0L) return false

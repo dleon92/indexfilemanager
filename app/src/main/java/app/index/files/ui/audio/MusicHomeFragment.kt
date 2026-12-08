@@ -56,6 +56,7 @@ import app.index.files.data.music.Playlist
 import app.index.files.data.music.QueueEntry
 import app.index.files.data.music.WebArtist
 import app.index.files.ui.MainActivity
+import app.index.files.data.music.MusicDriveCheck
 import app.index.files.ui.video.VideoFragment
 import java.util.Calendar
 
@@ -108,7 +109,12 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         host = view.findViewById(R.id.music_page)
-        mini = MiniBar(view.findViewById(R.id.audio_mini), dark = true) { (activity as? MainActivity)?.openAudioPlayer() }
+        mini = MiniBar(view.findViewById(R.id.audio_mini), dark = true) {
+            activity?.let {
+                AudioFragment.open(it)
+                refreshMini()
+            }
+        }
         if (stack.isEmpty()) stack.add(Page.Home)
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, wi ->
             val b = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -166,6 +172,12 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
         }
     }
 
+    /** Página do artista (vindo do player). */
+    fun openArtist(key: String, name: String) = go(Page.Artist(key, name))
+
+    /** Página do álbum (vindo do player). */
+    fun openAlbum(key: String) = go(Page.Album(key))
+
     private fun go(p: Page) {
         stack.add(p)
         render()
@@ -173,8 +185,10 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
 
     fun close() {
         val fm = parentFragmentManager
+        val act = activity
         if (!fm.isStateSaved && isAdded) fm.beginTransaction().remove(this).commitNow()
-        (activity as? MainActivity)?.refreshAudioBar()
+        (act as? AudioActivity)?.homeClosed()
+        (act as? MainActivity)?.refreshAudioBar()
     }
 
     override fun onKey(e: KeyEvent): Boolean {
@@ -232,8 +246,8 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
         val newest: List<MAlbum>,
         val playlists: List<Playlist>,
         val genres: List<MGenre>,
-        /** Primeira música de cada playlist (capa do cartão). */
-        val plFirst: Map<Long, MTrack>,
+        /** Até 4 músicas de álbuns diferentes de cada playlist (mosaico da capa). */
+        val plCovers: Map<Long, List<MTrack>>,
     )
 
     private fun renderHome(g: Int) {
@@ -244,7 +258,7 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
             HomeData(
                 idx.count(), store.folders(), idx.artists(20), idx.albums(limit = 20), idx.recentTracks(40),
                 idx.topTracks(5), idx.newestAlbums(12), pls, Genres.list(app),
-                pls.take(12).mapNotNull { p -> idx.playlistTracks(p.id).firstOrNull()?.let { p.id to it.second } }.toMap(),
+                pls.take(30).associate { p -> p.id to coverTracks(idx.playlistTracks(p.id).map { it.second }) },
             )
         }) { res ->
             if (g != gen || view == null) return@quiet
@@ -286,7 +300,7 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
             for (t in recentAlbums.take(3)) {
                 tiles.add(Tile(t.album, artOf(t), R.drawable.ic_music_note) { go(Page.Album(t.albumKey)) })
             }
-            for (p in d.playlists.take(6 - tiles.size)) tiles.add(Tile(p.name, null, R.drawable.ic_queue_music) { openPlaylist(p) })
+            for (p in d.playlists.take(6 - tiles.size)) tiles.add(Tile(p.name, playlistImg(d.plCovers[p.id]), R.drawable.ic_queue_music) { openPlaylist(p) })
             for (a in d.artists.take(6 - tiles.size)) tiles.add(Tile(a.name, artistImage(a.name, a.art), R.drawable.ic_music_note) { go(Page.Artist(a.key, a.name)) })
             col.addView(quickGrid(tiles))
             col.addView(featured(d))
@@ -359,13 +373,22 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
         return wrap
     }
 
+    /** Conferindo as pastas do Drive (antes da varredura). */
+    private var checkingDrive = false
+
     private fun refreshHome() {
-        if (refreshBefore >= 0 && MusicScanner.running) return
-        Bg.quiet({ idx.count() }) { res ->
+        if (checkingDrive || (refreshBefore >= 0 && MusicScanner.running)) return
+        checkingDrive = true
+        refreshPill?.text = getString(R.string.music_refreshing)
+        val ac = ctx.applicationContext
+        // Pastas do Drive: só as que mudaram são listadas de novo; offline baixa o novo e o trocado.
+        Bg.quiet({ idx.count() to MusicDriveCheck.run(ac) }) { res ->
+            checkingDrive = false
             if (view == null) return@quiet
-            refreshBefore = res.getOrNull() ?: 0
-            refreshPill?.text = getString(R.string.music_refreshing)
-            MusicScanner.start(ctx, 0)
+            val (count, offline) = res.getOrNull() ?: (0 to false)
+            refreshBefore = count
+            if (offline) Toast.makeText(ac, R.string.music_refresh_offline, Toast.LENGTH_SHORT).show()
+            MusicScanner.start(ac, 0)
             ArtLoader.retryMissing()
             // Nada a ler (ou já lendo): o aviso de fim chega pelo listener; se não começou, fecha aqui.
             if (!MusicScanner.running) {
@@ -402,11 +425,9 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
         val greet = getString(if (h in 5..11) R.string.music_morning else if (h in 12..17) R.string.music_afternoon else R.string.music_evening)
         row.addView(text(greet, 24f, WHITE, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(iconButton(R.drawable.ic_search, R.string.music_search) { go(Page.Search) })
-        row.addView(iconButton(R.drawable.ic_refresh, R.string.music_rescan) {
-            MusicScanner.start(ctx, 0)
-            ArtLoader.retryMissing()
-        })
-        row.addView(iconButton(R.drawable.ic_close, R.string.music_close) { close() })
+        row.addView(iconButton(R.drawable.ic_refresh, R.string.music_rescan) { refreshHome() })
+        row.addView(iconButton(R.drawable.ic_fab_settings, R.string.settings) { app.index.files.ui.ModuleSettings.open(ctx, "music") })
+        // Sem X: a página é a janela do Index Music (voltar fecha).
         return row
     }
 
@@ -700,7 +721,7 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
 
     private fun playlistSub(p: Playlist): String {
         val n = resources.getQuantityString(R.plurals.audio_n_tracks, p.count, p.count)
-        return if (p.autoGenre.isNotEmpty()) getString(R.string.genre_auto_sub, n) else n
+        return if (p.fromFolder) getString(R.string.folder_pl_sub, n) else if (p.autoGenre.isNotEmpty()) getString(R.string.genre_auto_sub, n) else n
     }
 
     private fun createGenrePlaylists() {
@@ -1168,6 +1189,52 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
             ?: MusicWeb.trackCover(c, t.mainArtist.ifEmpty { t.artist }, t.title)
     }
 
+    /** Músicas de álbuns (capas) diferentes, na ordem da playlist: até 4. */
+    private fun coverTracks(tracks: List<MTrack>): List<MTrack> =
+        tracks.filter { it.art.isNotEmpty() || it.folderCover.isNotEmpty() || it.album.isNotEmpty() }
+            .distinctBy { it.albumKey.ifEmpty { it.art.ifEmpty { it.folderCover.ifEmpty { it.key } } } }
+            .take(4)
+            .ifEmpty { tracks.take(1) }
+
+    /**
+     * Capa da playlist: com 4 álbuns diferentes, um mosaico 2×2 das capas deles; com menos, a
+     * capa do primeiro. Se alguma capa faltar, fica a primeira que houver.
+     */
+    private fun playlistImg(tracks: List<MTrack>?): Img? {
+        if (tracks.isNullOrEmpty()) return null
+        if (tracks.size < 4) return artOf(tracks[0])
+        val parts = tracks.map { artOf(it) }
+        return Img("mosaic:" + parts.joinToString("¦") { it.key }) { c ->
+            val bmps = parts.mapNotNull { p -> runCatching { p.resolve(c)?.let { ArtLoader.decode(c, it, 320) } }.getOrNull() }
+            when {
+                bmps.size >= 4 -> mosaic(c, parts.joinToString("¦") { it.key }, bmps.take(4))
+                else -> parts.firstNotNullOfOrNull { p -> runCatching { p.resolve(c) }.getOrNull() }
+            }
+        }
+    }
+
+    /** Junta 4 capas num quadrado (cortadas ao centro) e grava no cache; devolve o caminho. */
+    private fun mosaic(c: Context, key: String, bmps: List<android.graphics.Bitmap>): String? {
+        val side = 640
+        val half = side / 2
+        val out = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(out)
+        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        bmps.forEachIndexed { i, b ->
+            val s = minOf(b.width, b.height)
+            val src = android.graphics.Rect((b.width - s) / 2, (b.height - s) / 2, (b.width - s) / 2 + s, (b.height - s) / 2 + s)
+            val x = (i % 2) * half
+            val y = (i / 2) * half
+            canvas.drawBitmap(b, src, android.graphics.Rect(x, y, x + half, y + half), paint)
+        }
+        val dir = java.io.File(c.cacheDir, "mosaics").apply { mkdirs() }
+        val f = java.io.File(dir, MusicScanner.md5(key) + ".jpg")
+        return runCatching {
+            f.outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+            f.path
+        }.getOrNull()
+    }
+
     private fun albumImg(a: MAlbum): Img = Img("al:" + a.key + "|" + a.art) { c ->
         a.art.ifEmpty { null } ?: MusicWeb.albumCover(c, a.artist, a.title) ?: firstFolderCover(c, a.key)
     }
@@ -1215,7 +1282,7 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
         box.addView(text(getString(R.string.music_featured), 22f, WHITE, bold = true).apply { setPadding(dp(16), dp(14), dp(16), dp(2)) })
         box.addView(section(getString(R.string.music_your_playlists)) { go(Page.Lists(LIST_PLAYLISTS)) })
         val cards = d.playlists.map { p ->
-            card(p.name, playlistSub(p), d.plFirst[p.id]?.let { artOf(it) }, round = false, placeholder = R.drawable.ic_queue_music, width = 168) { openPlaylist(p) }
+            card(p.name, playlistSub(p), playlistImg(d.plCovers[p.id]), round = false, placeholder = R.drawable.ic_queue_music, width = 168) { openPlaylist(p) }
         } + card(getString(R.string.audio_new_playlist_title), getString(R.string.audio_new_playlist_hint), null, round = false, placeholder = R.drawable.ic_add, width = 168) { newPlaylist() }
         box.addView(carousel(cards))
         val recent = d.recent.take(20)
@@ -1289,7 +1356,7 @@ class MusicHomeFragment : Fragment(), MainActivity.KeyTarget {
                     clipToOutline = true
                     elevation = dp(8).toFloat()
                 }
-                bindImg(cover, raw.firstOrNull()?.let { artOf(it.second) }, dp(200), R.drawable.ic_queue_music)
+                bindImg(cover, playlistImg(coverTracks(raw.map { it.second })), dp(200), R.drawable.ic_queue_music)
                 FrameLayout(ctx).apply {
                     addView(cover, FrameLayout.LayoutParams(dp(200), dp(200), Gravity.CENTER))
                     setPadding(0, dp(8), 0, dp(16))

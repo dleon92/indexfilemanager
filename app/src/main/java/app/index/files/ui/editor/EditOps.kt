@@ -85,35 +85,11 @@ sealed class EditOp {
         }
     }
 
-    /** Textos e formas (objetos) gravados de vez na foto. */
+    /** Textos, formas e áreas borradas (objetos) gravados de vez na foto, na ordem das camadas. */
     class DrawObjects(private val objs: List<EdObj>) : EditOp() {
         override val inPlace = true
         override fun apply(b: Bitmap): Bitmap {
-            val c = Canvas(b)
-            for (o in objs) o.draw(c)
-            return b
-        }
-    }
-
-    /** Borrar ou pixelar uma área (placa, rosto, dados de um print). */
-    class Obscure(private val r: RectF, private val pixelate: Boolean, private val strength: Int) : EditOp() {
-        override val inPlace = true
-        override fun apply(b: Bitmap): Bitmap {
-            val area = Rect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
-            if (!area.intersect(0, 0, b.width, b.height) || area.width() < 2 || area.height() < 2) return b
-            val part = Bitmap.createBitmap(b, area.left, area.top, area.width(), area.height())
-            // Tamanho do bloco ∝ intensidade e ao tamanho da foto.
-            val block = max(2, (max(b.width, b.height) / 1000f * (4 + strength * 0.6f)).roundToInt())
-            val sw = max(1, area.width() / block)
-            val sh = max(1, area.height() / block)
-            var small = Bitmap.createScaledBitmap(part, sw, sh, true)
-            if (!pixelate) {
-                // Desfoque barato: reduz e amplia com filtro, duas vezes.
-                val tiny = Bitmap.createScaledBitmap(small, max(1, sw / 2), max(1, sh / 2), true)
-                small = Bitmap.createScaledBitmap(tiny, sw, sh, true)
-            }
-            val c = Canvas(b)
-            c.drawBitmap(small, null, area, Paint().apply { isFilterBitmap = !pixelate })
+            drawObjects(b, Matrix(), objs, max(b.width, b.height))
             return b
         }
     }
@@ -126,6 +102,58 @@ sealed class EditOp {
         const val SHAPE_LINE = 4
         const val SHAPE_ARROW = 5
         const val SHAPE_STAR = 6
+
+        /**
+         * Desenha [objs] em [layer] (de baixo para cima). [toLayer] leva da imagem para a camada
+         * (identidade ao gravar; a tela na prévia). Área borrada usa o que já está embaixo dela.
+         */
+        fun drawObjects(layer: Bitmap, toLayer: Matrix, objs: List<EdObj>, imgMax: Int) {
+            val c = Canvas(layer)
+            for (o in objs) {
+                if (o is EdObj.ObscureObj) {
+                    obscure(layer, c, toLayer, o, imgMax)
+                } else {
+                    c.save()
+                    c.concat(toLayer)
+                    o.draw(c)
+                    c.restore()
+                }
+            }
+        }
+
+        /** Borra ou pixela a área (girada) de [o] em [layer]. */
+        private fun obscure(layer: Bitmap, c: Canvas, toLayer: Matrix, o: EdObj.ObscureObj, imgMax: Int) {
+            val pts = o.corners()
+            toLayer.mapPoints(pts)
+            val path = Path().apply {
+                moveTo(pts[0], pts[1]); lineTo(pts[2], pts[3]); lineTo(pts[4], pts[5]); lineTo(pts[6], pts[7]); close()
+            }
+            val bf = RectF()
+            path.computeBounds(bf, true)
+            val area = Rect(kotlin.math.floor(bf.left).toInt(), kotlin.math.floor(bf.top).toInt(), kotlin.math.ceil(bf.right).toInt(), kotlin.math.ceil(bf.bottom).toInt())
+            if (!area.intersect(0, 0, layer.width, layer.height) || area.width() < 2 || area.height() < 2) return
+            // Tamanho do bloco ∝ intensidade e ao tamanho da foto (na escala da camada).
+            val scale = toLayer.mapRadius(1f)
+            val block = max(2, (imgMax / 1000f * (4 + o.strength * 0.6f) * scale).roundToInt())
+            val part = Bitmap.createBitmap(layer, area.left, area.top, area.width(), area.height())
+            val sw = max(1, area.width() / block)
+            val sh = max(1, area.height() / block)
+            var small = Bitmap.createScaledBitmap(part, sw, sh, true)
+            if (!o.pixelate) {
+                // Desfoque barato: reduz e amplia com filtro, duas vezes.
+                val tiny = Bitmap.createScaledBitmap(small, max(1, sw / 2), max(1, sh / 2), true)
+                val back = Bitmap.createScaledBitmap(tiny, sw, sh, true)
+                if (tiny !== small && tiny !== back) tiny.recycle()
+                if (small !== back) small.recycle()
+                small = back
+            }
+            c.save()
+            c.clipPath(path)
+            c.drawBitmap(small, null, area, Paint().apply { isFilterBitmap = !o.pixelate })
+            c.restore()
+            if (part !== layer) part.recycle()
+            small.recycle()
+        }
 
         private fun transformed(b: Bitmap, m: Matrix): Bitmap {
             val out = Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
@@ -289,18 +317,78 @@ sealed class EditOp {
     }
 }
 
-/** Texto ou forma que ainda pode ser tocado, movido e redimensionado (fica por cima da foto). */
+/**
+ * Texto, forma ou área borrada que ainda pode ser tocado, movido, redimensionado e girado (fica
+ * por cima da foto). A ordem na lista é a das camadas (o último fica na frente).
+ */
 sealed class EdObj {
     abstract val color: Int
+    /** Giro em graus, em torno do centro de [box]. */
+    abstract val rot: Float
     abstract fun draw(c: Canvas)
 
-    /** Área ocupada, em coordenadas da imagem. */
+    /** Área ocupada sem o giro, em coordenadas da imagem. */
     abstract fun bounds(): RectF
+
+    /** Retângulo das alças (sem a espessura do traço), sem o giro. */
+    open fun box(): RectF = bounds()
     abstract fun moved(dx: Float, dy: Float): EdObj
     abstract fun withColor(c: Int): EdObj
+    abstract fun withRot(r: Float): EdObj
 
-    data class TextObj(val text: String, val x: Float, val y: Float, val size: Float, override val color: Int) : EdObj() {
-        override fun draw(c: Canvas) = EditOp.drawText(c, text, x, y, size, color)
+    /** Novo retângulo (sem o giro). Texto não muda por aqui. */
+    open fun withBox(r: RectF): EdObj = this
+
+    fun centerX() = box().centerX()
+    fun centerY() = box().centerY()
+
+    /** Ponto da imagem no sistema do item (desfaz o giro). */
+    fun toLocal(x: Float, y: Float): FloatArray = turn(x, y, -rot)
+
+    /** Ponto do sistema do item na imagem (aplica o giro). */
+    fun toImage(x: Float, y: Float): FloatArray = turn(x, y, rot)
+
+    private fun turn(x: Float, y: Float, deg: Float): FloatArray {
+        if (deg == 0f) return floatArrayOf(x, y)
+        val cx = centerX()
+        val cy = centerY()
+        val a = Math.toRadians(deg.toDouble())
+        val c = cos(a).toFloat()
+        val s = sin(a).toFloat()
+        val dx = x - cx
+        val dy = y - cy
+        return floatArrayOf(cx + dx * c - dy * s, cy + dx * s + dy * c)
+    }
+
+    /** Cantos de [box] já girados: esq-cima, dir-cima, dir-baixo, esq-baixo. */
+    fun corners(): FloatArray {
+        val r = box()
+        val out = FloatArray(8)
+        val pts = floatArrayOf(r.left, r.top, r.right, r.top, r.right, r.bottom, r.left, r.bottom)
+        for (i in 0 until 4) {
+            val q = toImage(pts[i * 2], pts[i * 2 + 1])
+            out[i * 2] = q[0]
+            out[i * 2 + 1] = q[1]
+        }
+        return out
+    }
+
+    protected inline fun rotated(c: Canvas, block: () -> Unit) {
+        if (rot == 0f) {
+            block()
+            return
+        }
+        c.save()
+        c.rotate(rot, centerX(), centerY())
+        block()
+        c.restore()
+    }
+
+    data class TextObj(
+        val text: String, val x: Float, val y: Float, val size: Float, override val color: Int,
+        override val rot: Float = 0f,
+    ) : EdObj() {
+        override fun draw(c: Canvas) = rotated(c) { EditOp.drawText(c, text, x, y, size, color) }
         override fun bounds(): RectF {
             val p = EditOp.textPaint(size, color)
             val lines = text.split('\n')
@@ -310,19 +398,21 @@ sealed class EdObj {
         }
         override fun moved(dx: Float, dy: Float) = copy(x = x + dx, y = y + dy)
         override fun withColor(c: Int) = copy(color = c)
+        override fun withRot(r: Float) = copy(rot = r)
     }
 
     data class ShapeObj(
         val kind: Int, val x0: Float, val y0: Float, val x1: Float, val y1: Float,
         override val color: Int, val width: Float, val fill: Boolean,
+        override val rot: Float = 0f,
     ) : EdObj() {
-        /** Linha e seta: alças nas pontas; as outras, nos cantos. */
+        /** Linha e seta: alças nas pontas (sem girar: as pontas já dão a direção); as outras, nos cantos. */
         val isSegment get() = kind == EditOp.SHAPE_LINE || kind == EditOp.SHAPE_ARROW
 
-        override fun draw(c: Canvas) = EditOp.drawShape(c, kind, x0, y0, x1, y1, color, width, fill)
+        override fun draw(c: Canvas) = rotated(c) { EditOp.drawShape(c, kind, x0, y0, x1, y1, color, width, fill) }
 
         /** Retângulo da forma (quadrado e círculo já com lados iguais), sem a espessura. */
-        fun box(): RectF {
+        override fun box(): RectF {
             var bx = x1
             var by = y1
             if (kind == EditOp.SHAPE_SQUARE || kind == EditOp.SHAPE_CIRCLE) {
@@ -341,5 +431,24 @@ sealed class EdObj {
         }
         override fun moved(dx: Float, dy: Float) = copy(x0 = x0 + dx, y0 = y0 + dy, x1 = x1 + dx, y1 = y1 + dy)
         override fun withColor(c: Int) = copy(color = c)
+        override fun withRot(r: Float) = if (isSegment) this else copy(rot = r)
+        override fun withBox(r: RectF) = copy(x0 = r.left, y0 = r.top, x1 = r.right, y1 = r.bottom)
+    }
+
+    /** Área a borrar ou pixelar (placa, rosto, dados de um print); esconde o que está embaixo. */
+    data class ObscureObj(
+        val l: Float, val t: Float, val r: Float, val b: Float,
+        val pixelate: Boolean, val strength: Int,
+        override val rot: Float = 0f,
+    ) : EdObj() {
+        override val color: Int get() = 0
+
+        /** Desenhada pela camada ([EditOp.drawObjects]), que lê o que está embaixo. */
+        override fun draw(c: Canvas) {}
+        override fun bounds() = RectF(l, t, r, b)
+        override fun moved(dx: Float, dy: Float) = copy(l = l + dx, t = t + dy, r = r + dx, b = b + dy)
+        override fun withColor(c: Int) = this
+        override fun withRot(r: Float) = copy(rot = r)
+        override fun withBox(r: RectF) = copy(l = r.left, t = r.top, r = r.right, b = r.bottom)
     }
 }

@@ -184,8 +184,27 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
                 setOnLongClickListener { resetThumb(); true }
             }
         }
+        view.findViewById<View>(R.id.video_edit).apply {
+            if (!app.index.files.ui.video.edit.VideoEditorFragment.editable(s.item, s.source)) {
+                visibility = View.GONE
+            } else {
+                setOnClickListener { openEditor() }
+            }
+        }
         setControls(true)
         root.post(tick)
+    }
+
+    /** Editor de vídeo por cima do player (o player pausa). */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun openEditor() {
+        val s = session ?: return
+        player?.pause()
+        // Janela própria: dá para ir ao gerenciador e voltar sem fechar a edição.
+        app.index.files.ui.video.edit.VideoEditActivity.start(
+            requireContext(),
+            app.index.files.ui.video.edit.VideoEditorFragment.Open(item = s.item, source = s.source, parentId = s.parentId),
+        )
     }
 
     private fun startPlayer(s: Session, surface: SurfaceView) {
@@ -682,6 +701,9 @@ class VideoFragment : Fragment(R.layout.fragment_video), MainActivity.KeyTarget 
             fm.beginTransaction().replace(R.id.viewer_host, VideoFragment(), TAG).commit()
             return true
         }
+
+        /** Dá para tocar aqui (senão quem chama abre fora). */
+        fun canPlay(item: FileItem, source: FileSource): Boolean = uriFor(item, source) != null
 
         fun find(act: FragmentActivity): VideoFragment? =
             act.supportFragmentManager.findFragmentByTag(TAG) as? VideoFragment

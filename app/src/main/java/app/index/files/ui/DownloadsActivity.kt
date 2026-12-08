@@ -146,17 +146,19 @@ class DownloadsActivity(private val ctx: Context) : RecyclerView.Adapter<Recycle
         val paused = DriveOffline.isPaused(ctx, p.id)
         val running = DriveOffline.status.running
         val e = r.entry
+        // Entre um arquivo e outro (arquivos pequenos baixam em instantes) segue "baixando".
+        val active = e != null || (running && Transfers.tagActive(p.id))
         h.title.text = p.name
         val files = s?.files ?: 0
         val have = s?.have ?: 0
         val bytes = s?.bytes ?: 0L
         val haveBytes = (s?.haveBytes ?: 0L) + (e?.done ?: 0L)
-        val kind = ctx.getString(if (p.isDir) R.string.dl_offline_folder else R.string.dl_offline_file)
+        val kind = ctx.getString(if (p.sendsUp) R.string.dl_offline_folder_sync else if (p.isPublic) R.string.dl_offline_folder_public else if (p.isDir) R.string.dl_offline_folder else R.string.dl_offline_file)
         val count = ctx.resources.getQuantityString(R.plurals.dl_offline_files, files, have, files)
         val sizes = if (bytes > 0) ctx.getString(R.string.dl_of, f(haveBytes), f(bytes)) else f(haveBytes)
         val complete = s != null && files > 0 && have >= files
         h.status.text = kind + " · " + when {
-            e != null -> ctx.getString(R.string.dl_offline_running, count, sizes, f(e.speed))
+            active -> ctx.getString(R.string.dl_offline_running, count, sizes, f(Transfers.tagSpeed(p.id)))
             paused -> ctx.getString(R.string.dl_offline_paused, count, sizes)
             s == null && running -> ctx.getString(R.string.offline_notif_checking)
             s == null -> ctx.getString(R.string.dl_offline_waiting)
@@ -211,13 +213,15 @@ class DownloadsActivity(private val ctx: Context) : RecyclerView.Adapter<Recycle
         val pm = PopupMenu(ctx, anchor)
         pm.menu.add(0, 1, 0, if (paused) R.string.dl_resume else R.string.dl_pause)
         pm.menu.add(0, 2, 1, R.string.dl_offline_sync)
-        pm.menu.add(0, 3, 2, R.string.dl_offline_unpin)
+        if (p.isDir && ctx is androidx.fragment.app.FragmentActivity) pm.menu.add(0, 4, 2, R.string.dl_offline_where)
+        pm.menu.add(0, 3, 3, R.string.dl_offline_unpin)
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> if (paused) DriveOffline.resume(ctx, p.id) else DriveOffline.pause(ctx, p.id)
                 2 -> {
                     if (paused) DriveOffline.resume(ctx, p.id) else syncNow()
                 }
+                4 -> OfflineDest.change(ctx as androidx.fragment.app.FragmentActivity, p.id)
                 3 -> AlertDialog.Builder(ctx)
                     .setMessage(ctx.getString(R.string.dl_offline_unpin_confirm, p.name))
                     .setPositiveButton(R.string.dl_offline_unpin) { _, _ ->

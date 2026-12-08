@@ -176,7 +176,7 @@ class ListingCache(ctx: Context) {
             val id = pending.removeFirstOrNull() ?: break
             if (!seen.add(id)) continue
             rd.rawQuery(
-                "SELECT doc_id, name, mime, size, modified, is_dir FROM files WHERE root_id=? AND parent_id=?",
+                "SELECT doc_id, name, mime, size, modified, is_dir, parent_path FROM files WHERE root_id=? AND parent_id=?",
                 arrayOf(root, id),
             ).use { c ->
                 while (c.moveToNext()) {
@@ -186,7 +186,14 @@ class ListingCache(ctx: Context) {
                         val dir = c.getString(0)
                         if (skipDir?.invoke(dir) != true) pending.add(dir)
                     } else {
-                        out.add(FileItem(c.getString(0), name, c.getString(2), c.getLong(3), c.getLong(4), false, ""))
+                        out.add(
+                            FileItem(c.getString(0), name, c.getString(2), c.getLong(3), c.getLong(4), false, "").also {
+                                // Pasta de cada um: excluir no sorteio com subpastas e nos duplicados.
+                                it.rootId = rootId
+                                it.parentId = id
+                                it.parentPath = c.getString(6)
+                            },
+                        )
                     }
                 }
             }

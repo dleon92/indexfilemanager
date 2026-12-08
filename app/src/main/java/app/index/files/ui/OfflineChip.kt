@@ -21,7 +21,8 @@ import app.index.files.data.drive.DriveOffline
 
 /**
  * Selo flutuante no canto do app enquanto os arquivos "offline" do Drive baixam: contagem,
- * porcentagem e barra. Toque abre os detalhes (com cancelar). Só números, nunca nomes.
+ * porcentagem e barra. Toque abre o gerenciador de downloads; tocar e segurar, os detalhes (ocultar,
+ * cancelar). Só números, nunca nomes.
  */
 class OfflineChip(private val act: AppCompatActivity) {
     private val d = act.resources.displayMetrics.density
@@ -70,7 +71,11 @@ class OfflineChip(private val act: AppCompatActivity) {
             addView(bar, LinearLayout.LayoutParams(dp(150), dp(4)).apply { topMargin = dp(4) })
         }
         addView(texts)
-        setOnClickListener { details() }
+        setOnClickListener { openManager() }
+        setOnLongClickListener {
+            details()
+            true
+        }
     }
 
     private val listener: () -> Unit = { update() }
@@ -133,6 +138,13 @@ class OfflineChip(private val act: AppCompatActivity) {
             R.string.offline_chip_line, s.done, s.total, pct,
             Formatter.formatShortFileSize(act, now), Formatter.formatShortFileSize(act, s.bytesTotal),
         )
+    }
+
+    /** O gerenciador de downloads (se já não estiver na tela). */
+    private fun openManager() {
+        val main = act as? MainActivity ?: return details()
+        if (act.supportFragmentManager.fragments.any { it is DownloadsFragment && it.isVisible }) return
+        main.openDownloadManager()
     }
 
     private fun details() {

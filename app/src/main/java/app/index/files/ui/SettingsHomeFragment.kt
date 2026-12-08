@@ -11,7 +11,7 @@ import androidx.fragment.app.Fragment
 import app.index.files.R
 
 /**
- * Tela inicial das configurações: uma lista curta de categorias. Cada uma abre o
+ * Tela inicial das configurações do gerenciador de arquivos: as categorias dele e "Outros apps". Cada uma abre o
  * [SettingsFragment] mostrando só as seções dela (ou outra tela, como o IndexWeb).
  */
 class SettingsHomeFragment : Fragment() {
@@ -23,13 +23,16 @@ class SettingsHomeFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, pad)
         }
-        for (cat in SettingsCategory.ALL) {
+        // Só o que é do gerenciador de arquivos; os outros apps ficam em "Outros apps".
+        val mine = ModuleSettings.categories(ModuleSettings.FILES)
+        for (cat in SettingsCategory.ALL.filter { it.key in mine }) {
             val row = inflater.inflate(R.layout.row_setting, box, false)
             row.findViewById<TextView>(R.id.title).setText(cat.title)
             row.findViewById<TextView>(R.id.summary).setText(cat.summary)
             row.setOnClickListener { open(cat) }
             box.addView(row)
         }
+        box.addView(ModuleSettings.otherAppsRow(inflater, box, ModuleSettings.FILES) { activity as? SettingsHost })
         return ScrollView(ctx).apply { addView(box) }
     }
 
@@ -53,6 +56,7 @@ class SettingsCategory(val key: String, val title: Int, val summary: Int, val se
             SettingsCategory("files", R.string.cat_files, R.string.cat_files_sum, listOf("section_browsing", "section_share", "section_random")),
             SettingsCategory("thumbs", R.string.section_thumbs, R.string.cat_thumbs_sum, listOf("section_thumbs", "section_preload")),
             SettingsCategory("drive", R.string.section_drive, R.string.cat_drive_sum, listOf("section_drive")),
+            SettingsCategory("downloads", R.string.dl_title, R.string.cat_downloads_sum, listOf("section_downloads", "section_dl_shortcut")),
             SettingsCategory("video", R.string.cat_video, R.string.cat_video_sum, listOf("section_video", "section_subtitles")),
             SettingsCategory("music", R.string.cat_music, R.string.cat_music_sum, listOf("section_music")),
             SettingsCategory("photos", R.string.cat_photos, R.string.cat_photos_sum, listOf("section_photos")),

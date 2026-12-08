@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versão de uma cor (ícones temáticos, Android 13+). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M39,32h8v18h7l-11,13l-11,-13h7z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M69,76h-8v-18h-7l11,-13l11,13h-7z" />
+</vector>

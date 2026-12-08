@@ -35,7 +35,10 @@ class QueueEntry(val track: Track, val cover: FileItem? = null, val coverUri: St
 class LibFile(val rootId: Long, val item: FileItem, val cover: FileItem?)
 
 /** [autoGenre]: chave do gênero de uma playlist automática ("" = comum). */
-class Playlist(val id: Long, val name: String, val count: Int, val autoGenre: String = "")
+class Playlist(val id: Long, val name: String, val count: Int, val autoGenre: String = "") {
+    /** Playlist automática de uma subpasta (opção "playlists das pastas"). */
+    val fromFolder get() = FolderPlaylists.isFolder(autoGenre)
+}
 
 /** Pasta de leitura: as músicas dela (e das subpastas) formam a biblioteca do player. */
 class MusicFolder(val id: Long, val rootId: Long, val folderId: String, val name: String, val path: String)
@@ -94,6 +97,9 @@ class MusicStore(ctx: Context) {
 
     fun deletePlaylist(id: Long) {
         val w = db.writableDatabase
+        // Playlist de pasta apagada: não volta na próxima varredura.
+        w.rawQuery("SELECT auto_genre FROM playlists WHERE id=?", arrayOf(id.toString()))
+            .use { if (it.moveToFirst()) FolderPlaylists.dismiss(app, it.getString(0)) }
         w.beginTransaction()
         try {
             w.delete("playlist_tracks", "playlist_id=?", arrayOf(id.toString()))

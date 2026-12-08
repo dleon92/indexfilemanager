@@ -10,4 +10,6 @@
     <color name="icon_video">#D93025</color>
     <color name="icon_audio">#8E44AD</color>
     <color name="icon_file">#78858F</color>
+    <!-- Câmera secreta: fundo neutro do ícone (sem as cores do Index). -->
+    <color name="secret_cam_bg">#3A3D46</color>
 </resources>

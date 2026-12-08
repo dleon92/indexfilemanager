@@ -42,7 +42,7 @@
         android:shortcutShortLabel="@string/shortcut_player">
         <intent
             android:action="app.index.files.action.MUSIC"
-            android:targetClass="app.index.files.ui.MainActivity"
+            android:targetClass="app.index.files.ui.audio.AudioActivity"
             android:targetPackage="app.index.files" />
     </shortcut>
 </shortcuts>

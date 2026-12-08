@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.RecyclerView
 import app.index.files.Bg
 import app.index.files.R
 import app.index.files.data.Protection
+import app.index.files.data.SecretCamera
 import app.index.files.data.Roots
 import app.index.files.security.Vault
 import app.index.files.security.VaultEntry
@@ -66,7 +67,8 @@ class ProtectedFragment : Fragment(R.layout.fragment_list) {
 
     private fun load() {
         val app = requireContext().applicationContext
-        Bg.run({ Vault.entries(app) }) { res ->
+        // A pasta interna da câmera secreta existe desde o começo (bloqueada e fixa).
+        Bg.run({ SecretCamera.ensureInternal(app); Vault.entries(app) }) { res ->
             val v = view ?: return@run
             entries = res.getOrDefault(emptyList())
             adapter.notifyDataSetChanged()
@@ -83,18 +85,10 @@ class ProtectedFragment : Fragment(R.layout.fragment_list) {
     private fun showActions(e: VaultEntry, anchor: View) {
         val pm = PopupMenu(requireContext(), anchor)
         pm.menu.add(0, 1, 0, R.string.open)
-        if (e.method == Vault.METHOD_OWN) pm.menu.add(0, 2, 1, R.string.vault_change_password)
-        pm.menu.add(0, 3, 2, R.string.vault_unprotect)
+        if (!e.fixed) pm.menu.add(0, 3, 2, R.string.vault_unprotect)
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> open(e)
-                2 -> {
-                    val app = requireContext().applicationContext
-                    val ui = main().vaultUi
-                    ui.confirmFolder(e) {
-                        ui.changePassword(e) { Toast.makeText(app, R.string.lock_changed, Toast.LENGTH_SHORT).show() }
-                    }
-                }
                 3 -> confirmUnprotect(e)
             }
             true
@@ -103,6 +97,7 @@ class ProtectedFragment : Fragment(R.layout.fragment_list) {
     }
 
     private fun confirmUnprotect(e: VaultEntry) {
+        if (e.fixed) return // a pasta interna da câmera secreta não se desbloqueia
         AlertDialog.Builder(requireContext())
             .setTitle(R.string.vault_unprotect)
             .setMessage(getString(R.string.vault_unprotect_msg, e.name))
@@ -170,14 +165,7 @@ class ProtectedFragment : Fragment(R.layout.fragment_list) {
             val e = entries[position]
             h.name.text = e.name
             h.icon.setImageResource(if (e.tag == Roots.DRIVE) R.drawable.ic_cloud else R.drawable.ic_folder)
-            val method = getString(
-                when (e.method) {
-                    Vault.METHOD_APP -> R.string.vault_uses_app
-                    Vault.METHOD_DEVICE -> R.string.vault_uses_device
-                    else -> R.string.vault_uses_own
-                },
-            )
-            h.meta.text = "${e.path} · $method"
+            h.meta.text = if (e.fixed) getString(R.string.secret_cam_internal_meta) else e.path
         }
     }
 }

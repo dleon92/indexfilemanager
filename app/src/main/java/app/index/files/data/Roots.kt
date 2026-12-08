@@ -116,8 +116,11 @@ object Roots {
     private const val FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
     /** Pode editar: Drive sempre (o escopo vale para a conta); local só com permissão de escrita. */
+    /** Pasta dentro do armazenamento privado do Index (câmera secreta): não precisa de permissão. */
+    fun isInternal(ctx: Context, r: Root) = r.isFile && r.docId.startsWith(ctx.filesDir.absolutePath)
+
     fun canWrite(ctx: Context, r: Root): Boolean =
-        r.isDrive || ((r.isFile || r.isRecent) && hasAllFiles()) || ctx.contentResolver.persistedUriPermissions.any { it.uri == r.uri && it.isWritePermission }
+        isInternal(ctx, r) || r.isDrive || ((r.isFile || r.isRecent) && hasAllFiles()) || ctx.contentResolver.persistedUriPermissions.any { it.uri == r.uri && it.isWritePermission }
 
     /** Pastas visíveis no Index (as protegidas ficam de fora: só na tela "Pastas protegidas"). */
     fun all(ctx: Context): List<Root> = allIncludingProtected(ctx).filter { !Vault.isHiddenRoot(ctx, it) }
@@ -283,6 +286,7 @@ object Roots {
     fun checkAvailable(ctx: Context, r: Root): Boolean {
         // Drive: basta a conta estar conectada (sem rede, o cache continua navegável).
         if (r.isDrive) return DriveAuth.connected(ctx)
+        if (isInternal(ctx, r)) return java.io.File(r.docId).isDirectory
         if (r.isFile) return hasAllFiles() && java.io.File(r.docId).isDirectory
         if (r.isRecent) return hasAllFiles()
         val cr = ctx.contentResolver

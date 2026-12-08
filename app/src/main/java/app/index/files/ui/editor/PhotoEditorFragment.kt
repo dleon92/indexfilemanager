@@ -58,6 +58,11 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
     private lateinit var editor: EditorView
     private lateinit var panel: LinearLayout
     private lateinit var tools: LinearLayout
+    /** Corpo de cada seção (as ferramentas e, na da ferramenta ativa, os controles dela). */
+    private val sectionBodies = ArrayList<LinearLayout>()
+    private val sectionOf = HashMap<Int, Int>()
+    private lateinit var toolScroll: android.widget.ScrollView
+    private var savedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private lateinit var busy: View
     private lateinit var busyText: TextView
     private lateinit var undoBtn: ImageButton
@@ -91,21 +96,34 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
             isClickable = true
             isFocusable = true
         }
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        // Paisagem (como o editor de vídeo): a foto à esquerda, as ferramentas à direita.
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(col, FrameLayout.LayoutParams(-1, -1))
 
-        // Barra de cima: fechar, título, desfazer, refazer, salvar.
+        editor = EditorView(ctx)
+        editor.listener = this
+        col.addView(editor, LinearLayout.LayoutParams(0, -1, 1f))
+
+        val side = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF121212.toInt())
+        }
+        val w = resources.displayMetrics.widthPixels.coerceAtLeast(resources.displayMetrics.heightPixels)
+        col.addView(side, LinearLayout.LayoutParams((w * 0.36f).roundToInt().coerceIn(dp(280), dp(400)), -1))
+
+        // Topo do painel: fechar, título, desfazer, refazer, salvar.
         val top = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xFF121212.toInt())
         }
         top.addView(iconButton(R.drawable.ic_close, R.string.ed_close) { confirmClose() })
         top.addView(TextView(ctx).apply {
             setText(R.string.ed_title)
             setTextColor(Color.WHITE)
-            textSize = 17f
-            setPadding(dp(8), 0, 0, 0)
+            textSize = 16f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(4), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         undoBtn = iconButton(R.drawable.ic_undo, R.string.ed_undo) { undo() }
         redoBtn = iconButton(R.drawable.ic_redo, R.string.ed_redo) { redoOne() }
@@ -114,29 +132,28 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
         top.addView(iconButton(R.drawable.ic_check, R.string.ed_save) { askSave() }.apply {
             imageTintList = ColorStateList.valueOf(AMBER)
         })
-        col.addView(top, LinearLayout.LayoutParams(-1, -2))
-
-        editor = EditorView(ctx)
-        editor.listener = this
-        col.addView(editor, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        panel = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF121212.toInt())
-            setPadding(dp(12), dp(4), dp(12), dp(4))
-        }
-        col.addView(panel, LinearLayout.LayoutParams(-1, -2))
+        side.addView(top, LinearLayout.LayoutParams(-1, -2))
+        side.addView(View(ctx).apply { setBackgroundColor(0xFF2A2A2A.toInt()) }, LinearLayout.LayoutParams(-1, dp(1)))
 
         tools = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(4), dp(10), dp(16))
         }
-        val scroll = HorizontalScrollView(ctx).apply {
-            isHorizontalScrollBarEnabled = false
-            setBackgroundColor(0xFF1C1C1C.toInt())
+        toolScroll = android.widget.ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
             addView(tools)
         }
-        col.addView(scroll, LinearLayout.LayoutParams(-1, -2))
+        side.addView(toolScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        // Controles da ferramenta ativa: entram na seção dela.
+        panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = 12 * dp
+                setColor(0xFF1C1C1C.toInt())
+            }
+        }
 
         busyText = TextView(ctx).apply {
             setTextColor(Color.WHITE)
@@ -168,6 +185,9 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
             return
         }
         session = s
+        val act = requireActivity()
+        savedOrientation = act.requestedOrientation
+        act.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         buildTools()
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = confirmClose()
@@ -179,6 +199,7 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
 
     override fun onDestroyView() {
         super.onDestroyView()
+        if (session != null) activity?.requestedOrientation = savedOrientation
         current?.let { if (it !== base) it.recycle() }
         base?.recycle()
         current = null
@@ -401,21 +422,132 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
 
     // ---- Ferramentas ----
 
+    /**
+     * Ferramentas em seções que abrem e fecham (o estado fica até fechar o app). Cada seção tem
+     * uma grade de botões; os controles da ferramenta ativa aparecem logo abaixo, na mesma seção.
+     */
     private fun buildTools() {
         tools.removeAllViews()
-        toolChip(R.string.ed_crop, EditorView.TOOL_CROP)
-        actionChip(R.string.ed_rotate_left) { instant(EditOp.Rotate90(false)) }
-        actionChip(R.string.ed_rotate_right) { instant(EditOp.Rotate90(true)) }
-        toolChip(R.string.ed_straighten, EditorView.TOOL_STRAIGHTEN)
-        actionChip(R.string.ed_flip_h) { instant(EditOp.Flip(true)) }
-        actionChip(R.string.ed_flip_v) { instant(EditOp.Flip(false)) }
-        toolChip(R.string.ed_adjust, EditorView.TOOL_ADJUST)
-        actionChip(R.string.ed_invert) { instant(EditOp.Colors(EditOp.INVERT)) }
-        toolChip(R.string.ed_draw, EditorView.TOOL_DRAW)
-        toolChip(R.string.ed_text, EditorView.TOOL_TEXT)
-        toolChip(R.string.ed_shapes, EditorView.TOOL_SHAPE)
-        toolChip(R.string.ed_obscure, EditorView.TOOL_OBSCURE)
+        sectionBodies.clear()
+        sectionOf.clear()
+        toolChips.clear()
+        section(R.string.ed_sec_crop) { g ->
+            toolChip(g, R.string.ed_crop, EditorView.TOOL_CROP)
+            toolChip(g, R.string.ed_straighten, EditorView.TOOL_STRAIGHTEN)
+        }
+        section(R.string.ed_sec_rotate) { g ->
+            actionChip(g, R.string.ed_rot_left) { instant(EditOp.Rotate90(false)) }
+            actionChip(g, R.string.ed_rot_right) { instant(EditOp.Rotate90(true)) }
+        }
+        section(R.string.ed_sec_flip) { g ->
+            actionChip(g, R.string.ed_flip_horiz) { instant(EditOp.Flip(true)) }
+            actionChip(g, R.string.ed_flip_vert) { instant(EditOp.Flip(false)) }
+        }
+        section(R.string.ed_sec_colors) { g ->
+            toolChip(g, R.string.ed_adjust, EditorView.TOOL_ADJUST)
+            actionChip(g, R.string.ed_invert) { instant(EditOp.Colors(EditOp.INVERT)) }
+        }
+        section(R.string.ed_sec_draw) { g ->
+            toolChip(g, R.string.ed_draw, EditorView.TOOL_DRAW)
+            toolChip(g, R.string.ed_text, EditorView.TOOL_TEXT)
+            toolChip(g, R.string.ed_shapes, EditorView.TOOL_SHAPE)
+            toolChip(g, R.string.ed_obscure_tool, EditorView.TOOL_OBSCURE)
+        }
         selectTool(EditorView.TOOL_NONE)
+    }
+
+    /** Grade de duas colunas de botões. */
+    private class Grid(val box: LinearLayout) {
+        var row: LinearLayout? = null
+        var n = 0
+    }
+
+    private fun section(title: Int, fill: (Grid) -> Unit) {
+        val ctx = requireContext()
+        val index = sectionBodies.size
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(12), dp(4), dp(8))
+            isClickable = true
+            isFocusable = true
+        }
+        val chevron = android.widget.ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_chevron_right)
+            imageTintList = ColorStateList.valueOf(0xB3FFFFFF.toInt())
+        }
+        header.addView(TextView(ctx).apply {
+            setText(title)
+            setTextColor(AMBER)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            isAllCaps = true
+            letterSpacing = 0.06f
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(chevron, LinearLayout.LayoutParams(dp(22), dp(22)))
+        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val grid = Grid(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL })
+        body.addView(grid.box)
+        fill(grid)
+        // Última linha com um botão só: completa a grade.
+        if (grid.n % 2 == 1) grid.row?.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        fun render() {
+            val open = index !in collapsed
+            body.visibility = if (open) View.VISIBLE else View.GONE
+            chevron.rotation = if (open) 90f else 0f
+        }
+        header.setOnClickListener {
+            if (index in collapsed) collapsed.remove(index) else collapsed.add(index)
+            render()
+            if (index !in collapsed) centerSection(header, body)
+        }
+        render()
+        tools.addView(header, LinearLayout.LayoutParams(-1, -2))
+        tools.addView(body, LinearLayout.LayoutParams(-1, -2))
+        tools.addView(View(ctx).apply { setBackgroundColor(0xFF242424.toInt()) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6) })
+        sectionBodies.add(body)
+    }
+
+    /**
+     * Seção recém-aberta: rola o painel para os itens dela ficarem no meio da tela (o título
+     * continua à vista quando a seção é mais alta que o painel).
+     */
+    private fun centerSection(header: View, body: View) {
+        body.post {
+            if (view == null) return@post
+            val top = header.top
+            val bottom = body.bottom
+            val h = toolScroll.height
+            val max = (tools.height - h).coerceAtLeast(0)
+            val y = ((top + bottom) / 2 - h / 2).coerceAtMost(top).coerceIn(0, max)
+            toolScroll.smoothScrollTo(0, y)
+        }
+    }
+
+    private var centeredTool = EditorView.TOOL_NONE
+
+    /** Controles da ferramenta no meio do painel (o começo deles sempre à vista). */
+    private fun centerPanel(body: View) {
+        panel.post {
+            if (view == null || panel.parent !== body) return@post
+            val top = body.top + panel.top
+            val bottom = body.top + panel.bottom
+            val h = toolScroll.height
+            val max = (tools.height - h).coerceAtLeast(0)
+            val y = ((top + bottom) / 2 - h / 2).coerceAtMost(top - dp(8)).coerceIn(0, max)
+            toolScroll.smoothScrollTo(0, y)
+        }
+    }
+
+    private fun addToGrid(g: Grid, v: TextView) {
+        if (g.n % 2 == 0) {
+            g.row = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
+            g.box.addView(g.row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        }
+        v.maxLines = 1
+        v.ellipsize = android.text.TextUtils.TruncateAt.END
+        g.row!!.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (g.n % 2 == 0) dp(6) else 0 })
+        g.n++
     }
 
     private fun instant(op: EditOp) {
@@ -425,18 +557,19 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
         pushRaster(op, bake = true)
     }
 
-    private fun toolChip(label: Int, t: Int) {
+    private fun toolChip(g: Grid, label: Int, t: Int) {
         val c = chip(getString(label)) {
             if (working || current == null) return@chip
             applyPending()
             selectTool(if (tool == t) EditorView.TOOL_NONE else t)
         }
         toolChips[t] = c
-        tools.addView(c)
+        sectionOf[t] = sectionBodies.size
+        addToGrid(g, c)
     }
 
-    private fun actionChip(label: Int, onClick: () -> Unit) {
-        tools.addView(chip(getString(label)) { onClick() })
+    private fun actionChip(g: Grid, label: Int, onClick: () -> Unit) {
+        addToGrid(g, chip(getString(label)) { onClick() })
     }
 
     private fun selectTool(t: Int, keepSelection: Boolean = false) {
@@ -561,9 +694,9 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
             }
             EditorView.TOOL_SHAPE -> {
                 if (!selectionRow()) hint(R.string.ed_hint_shape)
+                // Quadrado e círculo saem do retângulo e do círculo/oval pelo ímã de 1:1.
                 val kinds = listOf(
-                    R.string.ed_shape_rect to EditOp.SHAPE_RECT, R.string.ed_shape_square to EditOp.SHAPE_SQUARE,
-                    R.string.ed_shape_circle to EditOp.SHAPE_CIRCLE, R.string.ed_shape_oval to EditOp.SHAPE_OVAL,
+                    R.string.ed_shape_rect to EditOp.SHAPE_RECT, R.string.ed_shape_oval to EditOp.SHAPE_OVAL,
                     R.string.ed_shape_line to EditOp.SHAPE_LINE, R.string.ed_shape_arrow to EditOp.SHAPE_ARROW,
                     R.string.ed_shape_star to EditOp.SHAPE_STAR,
                 )
@@ -598,7 +731,7 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
                 sizeSlider()
             }
             EditorView.TOOL_OBSCURE -> {
-                hint(R.string.ed_hint_obscure)
+                if (!selectionRow()) hint(R.string.ed_hint_obscure)
                 val row = rowScroll()
                 val pix = chip(getString(R.string.ed_pixelate)) {}
                 val blur = chip(getString(R.string.ed_blur)) {}
@@ -606,15 +739,47 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
                     styleChip(pix, obscurePixelate)
                     styleChip(blur, !obscurePixelate)
                 }
-                pix.setOnClickListener { obscurePixelate = true; render() }
-                blur.setOnClickListener { obscurePixelate = false; render() }
+                fun pick(p: Boolean) {
+                    obscurePixelate = p
+                    render()
+                    (objects.getOrNull(selected) as? EdObj.ObscureObj)?.let { o -> if (o.pixelate != p) replaceSelected(o.copy(pixelate = p)) }
+                }
+                pix.setOnClickListener { pick(true) }
+                blur.setOnClickListener { pick(false) }
                 render()
                 row.addView(pix)
                 row.addView(blur)
-                labeledSlider(getString(R.string.ed_strength), 1, 100, obscureStrength) { obscureStrength = it }
+                // A foto inteira (a área selecionada passa a cobrir tudo, ou uma nova).
+                row.addView(chip(getString(R.string.ed_whole_photo)) { wholePhoto() })
+                labeledSlider(getString(R.string.ed_strength), 1, 100, obscureStrength, onDone = {
+                    (objects.getOrNull(selected) as? EdObj.ObscureObj)?.let { o -> if (o.strength != obscureStrength) replaceSelected(o.copy(strength = obscureStrength)) }
+                }) {
+                    obscureStrength = it
+                    (objects.getOrNull(selected) as? EdObj.ObscureObj)?.let { o -> editor.previewSelected(o.copy(strength = it)) }
+                }
             }
         }
         panel.visibility = if (panel.childCount > 0) View.VISIBLE else View.GONE
+        if (tool == EditorView.TOOL_NONE) centeredTool = EditorView.TOOL_NONE
+        // Os controles ficam na seção da ferramenta (aberta, se estava recolhida).
+        (panel.parent as? ViewGroup)?.removeView(panel)
+        val sec = sectionOf[tool] ?: return
+        val body = sectionBodies.getOrNull(sec) ?: return
+        if (panel.childCount > 0) {
+            body.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2); bottomMargin = dp(4) })
+            // Ferramenta escolhida agora: os controles dela vão para o meio do painel.
+            if (centeredTool != tool) {
+                centeredTool = tool
+                centerPanel(body)
+            }
+            if (sec in collapsed) {
+                collapsed.remove(sec)
+                body.visibility = View.VISIBLE
+                (tools.getChildAt(tools.indexOfChild(body) - 1) as? ViewGroup)?.let { h ->
+                    (h.getChildAt(h.childCount - 1) as? android.widget.ImageView)?.rotation = 90f
+                }
+            }
+        }
     }
 
     private var fillChip: TextView? = null
@@ -626,20 +791,54 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
         f.alpha = if (line) 0.4f else 1f
     }
 
-    /** Com um texto/forma selecionado: Excluir (e Editar texto). */
+    /** Com um item selecionado: Editar texto, Trazer para frente, Enviar para trás, Excluir. */
     private fun selectionRow(): Boolean {
         val o = objects.getOrNull(selected) ?: return false
         val row = rowScroll()
         if (o is EdObj.TextObj) row.addView(chip(getString(R.string.ed_edit_text)) { editText(selected) })
-        row.addView(chip(getString(R.string.ed_delete)) {
-            val i = selected
-            if (i !in objects.indices) return@chip
-            select(-1)
-            pushObjects(objects.toMutableList().also { it.removeAt(i) })
-            buildPanel()
-        })
+        val front = chip(getString(R.string.ed_bring_front)) { restack(+1) }
+        val back = chip(getString(R.string.ed_send_back)) { restack(-1) }
+        if (selected >= objects.size - 1) front.alpha = 0.4f
+        if (selected <= 0) back.alpha = 0.4f
+        row.addView(front)
+        row.addView(back)
+        row.addView(chip(getString(R.string.ed_delete)) { deleteObject(selected) })
         hint(R.string.ed_hint_selected)
         return true
+    }
+
+    /** Uma camada para frente (+1) ou para trás (-1). */
+    private fun restack(dir: Int) {
+        val i = selected
+        val j = i + dir
+        if (working || i !in objects.indices || j !in objects.indices) return
+        val list = objects.toMutableList()
+        java.util.Collections.swap(list, i, j)
+        pushObjects(list)
+        select(j)
+        buildPanel()
+    }
+
+    private fun deleteObject(i: Int) {
+        if (working || i !in objects.indices) return
+        select(-1)
+        pushObjects(objects.toMutableList().also { it.removeAt(i) })
+        buildPanel()
+    }
+
+    override fun onObjectDelete(index: Int) = deleteObject(index)
+
+    private fun wholePhoto() {
+        val b = current ?: return
+        if (working) return
+        val full = EdObj.ObscureObj(0f, 0f, b.width.toFloat(), b.height.toFloat(), obscurePixelate, obscureStrength)
+        if (objects.getOrNull(selected) is EdObj.ObscureObj) {
+            replaceSelected(full)
+        } else {
+            pushObjects(objects + full)
+            select(objects.size - 1)
+        }
+        buildPanel()
     }
 
     /** Tamanho: do próximo item ou do selecionado (prévia ao arrastar, edição ao soltar). */
@@ -656,6 +855,7 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
     private fun resized(o: EdObj): EdObj = when (o) {
         is EdObj.TextObj -> o.copy(size = textSize())
         is EdObj.ShapeObj -> o.copy(width = editor.strokeWidthImg)
+        is EdObj.ObscureObj -> o
     }
 
     private fun unit(): Float = current?.let { max(it.width, it.height) / 1500f } ?: 1f
@@ -687,7 +887,9 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
 
     override fun onObscure(r: RectF) {
         if (working) return
-        pushRaster(EditOp.Obscure(r, obscurePixelate, obscureStrength), bake = false)
+        pushObjects(objects + EdObj.ObscureObj(r.left, r.top, r.right, r.bottom, obscurePixelate, obscureStrength))
+        select(objects.size - 1)
+        buildPanel()
     }
 
     override fun onTextTap(x: Float, y: Float) {
@@ -708,8 +910,13 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
             return
         }
         // Os controles passam a mostrar (e mudar) o item tocado.
-        color = o.color
+        if (o !is EdObj.ObscureObj) color = o.color
         val target = when (o) {
+            is EdObj.ObscureObj -> {
+                obscurePixelate = o.pixelate
+                obscureStrength = o.strength
+                EditorView.TOOL_OBSCURE
+            }
             is EdObj.TextObj -> {
                 size = ((o.size / unit() - 12) / 3).roundToInt().coerceIn(1, 100)
                 EditorView.TOOL_TEXT
@@ -1108,6 +1315,9 @@ class PhotoEditorFragment : Fragment(), EditorView.Listener, MainActivity.KeyTar
         )
 
         private var pending: Session? = null
+
+        /** Seções recolhidas (lembradas enquanto o app está aberto). */
+        private val collapsed = HashSet<Int>()
 
         /**
          * Abre o editor por cima do visualizador. [onSaved] recebe o arquivo salvo e se ele

@@ -122,9 +122,12 @@ object Downloads {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("downloads", Context.MODE_PRIVATE)
 
-    fun maxActive(ctx: Context) = prefs(ctx).getInt("max", 3).coerceIn(1, 5)
+    /** Teto de segurança para o valor livre (cada download ainda pode abrir até 16 partes). */
+    const val MAX_ACTIVE = 50
+
+    fun maxActive(ctx: Context) = prefs(ctx).getInt("max", 3).coerceIn(1, MAX_ACTIVE)
     fun setMaxActive(ctx: Context, n: Int) {
-        prefs(ctx).edit().putInt("max", n.coerceIn(1, 5)).apply()
+        prefs(ctx).edit().putInt("max", n.coerceIn(1, MAX_ACTIVE)).apply()
         kick(ctx)
     }
 

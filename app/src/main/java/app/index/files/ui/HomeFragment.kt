@@ -30,6 +30,13 @@ class HomeFragment : Fragment(R.layout.fragment_list) {
     private val pane get() = arguments?.getBoolean(ARG_PANE) == true
     private var count = -1
 
+    /** Painel "Este aparelho" (só na tela inicial, não no painel lateral). */
+    private val stats = DeviceStats.Adapter(
+        onAdd = { (activity as MainActivity).chooseAdd() },
+        onVault = { (activity as MainActivity).openVaultList() },
+    )
+    private var roots: List<Root> = emptyList()
+
     /** Painel lateral: atualiza ao voltar de outra tela (pastas podem ter mudado). */
     private val backListener = FragmentManager.OnBackStackChangedListener { if (view != null) load() }
 
@@ -37,7 +44,8 @@ class HomeFragment : Fragment(R.layout.fragment_list) {
         val list = view.findViewById<RecyclerView>(R.id.list)
         list.layoutManager = LinearLayoutManager(requireContext())
         list.setHasFixedSize(true)
-        list.adapter = adapter
+        list.adapter = if (pane) adapter else androidx.recyclerview.widget.ConcatAdapter(stats, adapter)
+        if (!pane) secretSwipe(list)
         view.findViewById<Button>(R.id.empty_action).apply {
             setText(R.string.add_folder)
             setOnClickListener { (activity as MainActivity).chooseAdd() }
@@ -61,7 +69,46 @@ class HomeFragment : Fragment(R.layout.fragment_list) {
 
     override fun onResume() {
         super.onResume()
-        if (!pane) requireActivity().setTitle(R.string.app_name)
+        if (!pane) {
+            requireActivity().setTitle(R.string.app_name)
+            refreshStats() // bateria e memória mudam enquanto o app fica em segundo plano
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stats.showVault = false // saiu do app ou da tela: o atalho some de novo
+    }
+
+    // Gesto secreto: 3 arrastos rápidos para cima em ~3 s revelam o cartão "Pastas bloqueadas".
+    private var swipes = 0
+    private var firstSwipeAt = 0L
+
+    private fun secretSwipe(list: RecyclerView) {
+        val minV = android.view.ViewConfiguration.get(requireContext()).scaledMinimumFlingVelocity * 3
+        val detector = android.view.GestureDetector(requireContext(), object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                if (vy > -minV || kotlin.math.abs(vy) < kotlin.math.abs(vx) * 2) return false
+                val now = android.os.SystemClock.uptimeMillis()
+                if (swipes == 0 || now - firstSwipeAt > 3000) {
+                    swipes = 0
+                    firstSwipeAt = now
+                }
+                if (++swipes >= 3) {
+                    swipes = 0
+                    stats.showVault = true
+                    list.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+                    list.post { list.smoothScrollToPosition(0) }
+                }
+                return false
+            }
+        })
+        list.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: android.view.MotionEvent): Boolean {
+                detector.onTouchEvent(e)
+                return false
+            }
+        })
     }
 
     fun reload() {
@@ -77,13 +124,32 @@ class HomeFragment : Fragment(R.layout.fragment_list) {
 
     private fun render() {
         val v = view ?: return
-        val roots = count
-        if (roots < 0) return
-        val hint = sideBySide && roots > 0
-        v.findViewById<View>(R.id.list).visibility = if (hint) View.GONE else View.VISIBLE
-        v.findViewById<TextView>(R.id.empty_text).setText(if (hint) R.string.pane_hint else R.string.home_empty)
-        v.findViewById<View>(R.id.empty_action).visibility = if (hint) View.GONE else View.VISIBLE
-        v.findViewById<View>(R.id.empty).visibility = if (roots == 0 || hint) View.VISIBLE else View.GONE
+        val n = count
+        if (n < 0) return
+        val hint = sideBySide && n > 0
+        if (!pane) {
+            // A tela inicial sempre mostra o painel; a dica / "nenhuma pasta" vai logo abaixo dele.
+            adapter.items = if (hint) emptyList() else roots
+            stats.message = when {
+                hint -> R.string.pane_hint
+                n == 0 -> R.string.home_empty
+                else -> null
+            }
+            v.findViewById<View>(R.id.empty).visibility = View.GONE
+            return
+        }
+        v.findViewById<TextView>(R.id.empty_text).setText(R.string.home_empty)
+        v.findViewById<View>(R.id.empty).visibility = if (n == 0) View.VISIBLE else View.GONE
+    }
+
+    private fun refreshStats() {
+        if (pane || view == null) return
+        val ctx = requireContext().applicationContext
+        val rs = roots
+        Bg.run({ DeviceStats.collect(ctx, rs) }) { res ->
+            if (view == null) return@run
+            res.getOrNull()?.let { stats.snapshot = it }
+        }
     }
 
     private fun load() {
@@ -96,10 +162,12 @@ class HomeFragment : Fragment(R.layout.fragment_list) {
             Roots.virtual(ctx) + roots
         }) { res ->
             if (view == null || g != gen) return@run
-            val roots = res.getOrDefault(emptyList())
-            adapter.items = roots
-            count = roots.size
+            val list = res.getOrDefault(emptyList())
+            roots = list
+            adapter.items = list
+            count = list.size
             render()
+            refreshStats()
         }
     }
 

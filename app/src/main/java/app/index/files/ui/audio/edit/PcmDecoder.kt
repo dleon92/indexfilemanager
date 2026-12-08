@@ -12,7 +12,10 @@ import java.nio.ByteOrder
  * Decodifica a trilha de áudio de um arquivo para PCM em float (−1..1), no máximo dois canais
  * (mais que isso é mixado para estéreo). Lê em blocos, em ordem; [seekTo] pula para um ponto.
  */
-class PcmDecoder(path: String) : Closeable {
+class PcmDecoder(open: (MediaExtractor) -> Unit) : Closeable {
+
+    constructor(path: String) : this({ it.setDataSource(path) })
+
 
     private val ex = MediaExtractor()
     private val codec: MediaCodec
@@ -39,7 +42,7 @@ class PcmDecoder(path: String) : Closeable {
     private var right = FloatArray(0)
 
     init {
-        ex.setDataSource(path)
+        open(ex)
         var track = -1
         for (i in 0 until ex.trackCount) {
             if (ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {

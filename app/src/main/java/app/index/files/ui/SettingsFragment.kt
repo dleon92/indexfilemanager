@@ -35,9 +35,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         prefs = Prefs.get(requireContext())
         showOnlyCategory(view)
 
-        bindSecurity(view)
+        // Segurança só no Index (as janelas dos outros apps não mostram essa seção).
+        if (activity is MainActivity) bindSecurity(view)
 
         bindAppearance(view)
+        bindFabs(view)
         bindPlayers(view)
 
         // --- Navegação ---
@@ -67,6 +69,22 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         switch(view, R.id.internal_player, prefs.internalPlayer) { prefs.internalPlayer = it }
         switch(view, R.id.internal_audio, prefs.internalAudio) { prefs.internalAudio = it }
         switch(view, R.id.audio_rename_tags, prefs.audioRenameByTags) { prefs.audioRenameByTags = it }
+        switch(view, R.id.music_folder_playlists, prefs.musicFolderPlaylists) { on ->
+            prefs.musicFolderPlaylists = on
+            val ctx = requireContext().applicationContext
+            app.index.files.Bg.run({
+                if (on) app.index.files.data.music.FolderPlaylists.clearDismissed(ctx)
+                app.index.files.data.music.FolderPlaylists.sync(ctx)
+            }) { r ->
+                val n = r.getOrNull() ?: 0
+                val msg = when {
+                    !on -> ctx.getString(R.string.folder_pl_removed)
+                    n == 0 -> ctx.getString(R.string.folder_pl_none)
+                    else -> ctx.resources.getQuantityString(R.plurals.folder_pl_created, n, n)
+                }
+                android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         switch(view, R.id.music_web, prefs.musicWeb) {
             prefs.musicWeb = it
             app.index.files.ui.audio.ArtLoader.retryMissing()
@@ -89,6 +107,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             { seekOpts.indexOf(prefs.seekBackSec).coerceAtLeast(0) }) { prefs.seekBackSec = seekOpts[it] }
         bindStartFolder(view)
         bindGalleryFolder(view)
+        bindDownloads(view)
         // Sobre: versão instalada (do pacote, sem BuildConfig).
         val ctx = requireContext()
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
@@ -387,6 +406,87 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         bindAppList(view, R.id.row_share_apps, R.string.share_apps_title, R.string.share_apps_none, OpenWith::shareTargets,
             { prefs.shareApps }, { prefs.shareApps = it })
         bindOpenSubtitlesKey(view)
+        bindVideoDrafts(view)
+    }
+
+    /** Edições do editor de vídeo guardadas para continuar depois. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    /** Botões flutuantes da lista de pastas: adicionar, trocar, mover, tirar (até os padrão). */
+    private fun bindFabs(view: View) {
+        val row = view.findViewById<View>(R.id.row_fabs) ?: return
+        row.findViewById<TextView>(R.id.title).setText(R.string.fab_title)
+        val summary = row.findViewById<TextView>(R.id.summary)
+        summary.text = FabButtons.summary(requireContext())
+        row.setOnClickListener {
+            FabButtons.edit(requireContext()) { if (isAdded) summary.text = FabButtons.summary(requireContext()) }
+        }
+    }
+
+    private fun bindVideoDrafts(view: View) {
+        val row = view.findViewById<View>(R.id.row_video_drafts) ?: return
+        row.findViewById<TextView>(R.id.title).setText(R.string.drafts_title)
+        val summary = row.findViewById<TextView>(R.id.summary)
+        val ac = requireContext().applicationContext
+        fun render() {
+            app.index.files.Bg.quiet({ app.index.files.ui.video.edit.VideoDraft.list(ac).size }) { r ->
+                if (view.isAttachedToWindow || isAdded) {
+                    val n = r.getOrDefault(0)
+                    summary.text = if (n == 0) getString(R.string.drafts_none) else getString(R.string.drafts_n, n)
+                }
+            }
+        }
+        render()
+        row.setOnClickListener {
+            app.index.files.Bg.quiet({ app.index.files.ui.video.edit.VideoDraft.list(ac) }) { r ->
+                if (!isAdded) return@quiet
+                val list = r.getOrDefault(emptyList())
+                val ctx = requireContext()
+                if (list.isEmpty()) {
+                    android.widget.Toast.makeText(ctx, R.string.drafts_none, android.widget.Toast.LENGTH_SHORT).show()
+                    return@quiet
+                }
+                val labels = list.map { d ->
+                    val whenText = android.text.format.DateUtils.formatDateTime(
+                        ctx, d.savedAt,
+                        android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_ABBREV_MONTH,
+                    )
+                    val extra = if (d.clips > 1) getString(R.string.drafts_clips, d.clips) else app.index.files.ui.video.VideoFragment.time(d.outMs)
+                    getString(R.string.drafts_item, d.name, whenText, extra)
+                }
+                androidx.appcompat.app.AlertDialog.Builder(ctx)
+                    .setTitle(R.string.drafts_title)
+                    .setItems(labels.toTypedArray()) { _, i ->
+                        val d = list[i]
+                        androidx.appcompat.app.AlertDialog.Builder(ctx)
+                            .setTitle(d.name)
+                            .setPositiveButton(R.string.drafts_continue) { _, _ -> app.index.files.ui.video.edit.VideoEditActivity.resume(ctx, d.id) }
+                            .setNegativeButton(R.string.drafts_delete) { _, _ ->
+                                androidx.appcompat.app.AlertDialog.Builder(ctx)
+                                    .setMessage(R.string.drafts_delete_msg)
+                                    .setPositiveButton(R.string.drafts_delete) { _, _ ->
+                                        app.index.files.ui.video.edit.VideoDraft.delete(ac, d.id)
+                                        row.postDelayed({ render() }, 300)
+                                    }
+                                    .setNegativeButton(android.R.string.cancel, null)
+                                    .show()
+                            }
+                            .setNeutralButton(android.R.string.cancel, null)
+                            .show()
+                    }
+                    .setNeutralButton(R.string.drafts_delete_all) { _, _ ->
+                        androidx.appcompat.app.AlertDialog.Builder(ctx)
+                            .setMessage(R.string.drafts_delete_all_msg)
+                            .setPositiveButton(R.string.drafts_delete_all) { _, _ ->
+                                list.forEach { app.index.files.ui.video.edit.VideoDraft.delete(ac, it.id) }
+                                row.postDelayed({ render() }, 300)
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
     }
 
     /** Chave de API do OpenSubtitles ("Buscar legenda" no toque longo de um vídeo). */
@@ -701,7 +801,155 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             if (cat.sections.size == 1) block.findViewWithTag<View>("header")?.visibility = View.GONE
             first = false
         }
-        if (cat.key == "security") addProtectedRow(box)
+        if (cat.key == "security") {
+            addProtectedRow(box)
+            addSecretCameraRows(box)
+        }
+        // Configurações de um app (Index Music, Cinema…): "Outros apps" no fim.
+        arguments?.getString(ARG_MODULE)?.let { mod ->
+            box.addView(ModuleSettings.otherAppsRow(LayoutInflater.from(requireContext()), box, mod) { activity as? SettingsHost })
+        }
+    }
+
+    // ---- Gerenciador de atividades ----
+
+    private fun bindDownloads(view: View) {
+        val ctx = requireContext()
+        val D = app.index.files.data.dl.Downloads
+        fun row(id: Int, title: Int): Pair<View, TextView> {
+            val r = view.findViewById<View>(id)
+            r.findViewById<TextView>(R.id.title).setText(title)
+            return r to r.findViewById(R.id.summary)
+        }
+        val (maxRow, maxSum) = row(R.id.row_dl_max, R.string.dl_row_max)
+        fun maxText() { maxSum.text = D.maxActive(ctx).toString() }
+        maxText()
+        maxRow.setOnClickListener {
+            val cur = D.maxActive(ctx)
+            val opts = (1..5).map { it.toString() } + listOf(
+                if (cur > 5) getString(R.string.dl_set_max_custom_n, cur) else getString(R.string.dl_set_max_custom),
+            )
+            AlertDialog.Builder(ctx)
+                .setTitle(R.string.dl_set_max_title)
+                .setSingleChoiceItems(opts.toTypedArray(), if (cur > 5) 5 else cur - 1) { d, i ->
+                    d.dismiss()
+                    if (i < 5) { D.setMaxActive(ctx, i + 1); maxText() } else askCustomMax { maxText() }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+
+        val partsOpts = intArrayOf(1, 2, 4, 8, 16)
+        val partsLabels = partsOpts.map { resources.getQuantityString(R.plurals.dl_parts_n, it, it) }.toTypedArray()
+        val (partsRow, partsSum) = row(R.id.row_dl_parts, R.string.dl_row_parts)
+        fun partsText() {
+            partsSum.text = getString(R.string.dl_row_parts_sum, partsLabels[partsOpts.indexOf(D.parts(ctx)).coerceAtLeast(0)])
+        }
+        partsText()
+        partsRow.setOnClickListener {
+            AlertDialog.Builder(ctx)
+                .setTitle(R.string.dl_row_parts)
+                .setSingleChoiceItems(partsLabels, partsOpts.indexOf(D.parts(ctx)).coerceAtLeast(0)) { d, i ->
+                    D.setParts(ctx, partsOpts[i]); partsText(); d.dismiss()
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+
+        val (destRow, destSum) = row(R.id.row_dl_dest, R.string.dl_row_dest)
+        fun destText() { val d = D.dest(ctx); destSum.text = D.destLabel(ctx, d.root, d.names) }
+        destText()
+        destRow.setOnClickListener {
+            DestPicker.pick(requireActivity()) { d -> D.setDest(ctx, d); if (isAdded) destText() }
+        }
+
+        val (doneRow, doneSum) = row(R.id.row_dl_on_done, R.string.dl_on_done_title)
+        fun doneText() { doneSum.text = D.onDoneLabels(ctx)[D.onDone(ctx)] }
+        doneText()
+        doneRow.setOnClickListener {
+            AlertDialog.Builder(ctx)
+                .setTitle(R.string.dl_on_done_title)
+                .setSingleChoiceItems(D.onDoneLabels(ctx), D.onDone(ctx)) { d, i -> D.setOnDone(ctx, i); doneText(); d.dismiss() }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+
+        val m = IndexModules.ACTIVITIES
+        switch(view, R.id.dl_drawer, IndexModules.inDrawer(ctx, m)) { IndexModules.setDrawer(ctx.applicationContext, m, it) }
+        val (pinRow, pinSum) = row(R.id.row_dl_pin, R.string.dl_pin)
+        pinSum.setText(R.string.dl_pin_sum)
+        pinRow.isEnabled = IndexModules.canPin(ctx)
+        pinRow.alpha = if (pinRow.isEnabled) 1f else 0.4f
+        pinRow.setOnClickListener {
+            if (!IndexModules.pin(ctx, m)) android.widget.Toast.makeText(ctx, R.string.intro_pin_unsupported, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Número livre de downloads simultâneos (1 a [Downloads.MAX_ACTIVE]). */
+    private fun askCustomMax(onDone: () -> Unit) {
+        val ctx = requireContext()
+        val D = app.index.files.data.dl.Downloads
+        val pad = (20 * ctx.resources.displayMetrics.density).toInt()
+        val field = android.widget.EditText(ctx).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            hint = ctx.getString(R.string.dl_set_max_hint, D.MAX_ACTIVE)
+            setText(D.maxActive(ctx).toString())
+            selectAll()
+        }
+        val box = android.widget.FrameLayout(ctx).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(field)
+        }
+        val d = AlertDialog.Builder(ctx)
+            .setTitle(R.string.dl_set_max_title)
+            .setView(box)
+            .setPositiveButton(R.string.ok, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        d.setOnShowListener {
+            field.requestFocus()
+            d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val n = field.text.toString().trim().toIntOrNull()
+                if (n == null || n !in 1..D.MAX_ACTIVE) {
+                    field.error = ctx.getString(R.string.dl_set_max_hint, D.MAX_ACTIVE)
+                    return@setOnClickListener
+                }
+                D.setMaxActive(ctx, n)
+                d.dismiss()
+                if (isAdded) onDone()
+            }
+        }
+        d.show()
+    }
+
+    /**
+     * Câmera secreta: ícone na gaveta e atalho na tela inicial (o destino é sempre a pasta
+     * interna "Câmera secreta", bloqueada e fixa).
+     */
+    private fun addSecretCameraRows(box: ViewGroup) {
+        if (activity !is MainActivity) return
+        val block = box.findViewWithTag<ViewGroup>("section_security") ?: return
+        val inf = LayoutInflater.from(requireContext())
+        val ctx = requireContext()
+        val m = IndexModules.SECRET_CAMERA
+        fun row(title: Int, summary: () -> String, onClick: (TextView) -> Unit): View {
+            val r = inf.inflate(R.layout.row_setting, block, false)
+            r.findViewById<TextView>(R.id.title).setText(title)
+            val sum = r.findViewById<TextView>(R.id.summary)
+            sum.text = summary()
+            r.setOnClickListener { onClick(sum) }
+            block.addView(r)
+            return r
+        }
+        row(R.string.secret_cam_drawer, { getString(if (IndexModules.inDrawer(ctx, m)) R.string.secret_cam_on else R.string.secret_cam_off) }) { sum ->
+            val on = !IndexModules.inDrawer(ctx, m)
+            IndexModules.setDrawer(ctx.applicationContext, m, on)
+            sum.setText(if (on) R.string.secret_cam_on else R.string.secret_cam_off)
+        }
+        row(R.string.secret_cam_pin, { getString(R.string.secret_cam_pin_sum) }) {
+            if (!IndexModules.pin(ctx, m)) android.widget.Toast.makeText(ctx, R.string.intro_pin_unsupported, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     /** "Pastas protegidas" também em Segurança (além do menu ⋮ da tela inicial). */
@@ -717,8 +965,14 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     companion object {
         private const val ARG_CATEGORY = "category"
 
-        fun newInstance(category: String) = SettingsFragment().apply {
-            arguments = Bundle().apply { putString(ARG_CATEGORY, category) }
+        private const val ARG_MODULE = "module"
+
+        /** [module]: o app dono destas configurações (mostra "Outros apps" no fim). */
+        fun newInstance(category: String, module: String? = null) = SettingsFragment().apply {
+            arguments = Bundle().apply {
+                putString(ARG_CATEGORY, category)
+                if (module != null) putString(ARG_MODULE, module)
+            }
         }
     }
 

@@ -136,12 +136,16 @@ object VaultIndex {
         while (true) {
             val id = pending.removeFirstOrNull() ?: break
             if (!seen.add(id)) continue
-            for (it in folders[id]?.items ?: continue) {
+            val folder = folders[id] ?: continue
+            for (it in folder.items) {
                 if (skipHidden && it.name.startsWith('.')) continue
                 // Protegida dentro de protegida: tem a própria entrada, não entra aqui.
                 if (it.isDir) {
                     if (!Vault.isHidden(ctx, e.rootId, it.id)) pending.add(it.id)
                 } else {
+                    it.rootId = e.rootId
+                    it.parentId = id
+                    it.parentPath = folder.path
                     out.add(it)
                 }
             }

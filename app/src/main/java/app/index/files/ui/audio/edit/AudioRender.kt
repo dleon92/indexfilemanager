@@ -14,6 +14,33 @@ object AudioRender {
         val levels: FloatArray,
     )
 
+    /** Pico de cada 10 ms do som de um vídeo (ou áudio) aberto por [open]; para achar silêncios. */
+    fun levels(open: (android.media.MediaExtractor) -> Unit, cancelled: () -> Boolean, progress: (Float) -> Unit): FloatArray {
+        PcmDecoder(open).use { d ->
+            val total = (d.durationUs * d.rate / 1_000_000).coerceAtLeast(1)
+            var levels = FloatArray((d.durationUs / 10_000 + 2).toInt().coerceAtLeast(16))
+            var n = 0
+            var blocks = 0
+            var last = 0L
+            while (d.read { start, l, r, k ->
+                    for (i in 0 until k) {
+                        val v = maxOf(abs(l[i]), abs(r[i]))
+                        val w = ((start + i) * 100 / d.rate).toInt()
+                        if (w >= levels.size) levels = levels.copyOf(maxOf(w + 1, levels.size * 3 / 2))
+                        if (v > levels[w]) levels[w] = v
+                        if (w >= n) n = w + 1
+                    }
+                    last = start + k
+                }) {
+                if (++blocks % 32 == 0) {
+                    if (cancelled()) throw CancellationException()
+                    progress((last.toFloat() / total).coerceAtMost(1f))
+                }
+            }
+            return levels.copyOf(n)
+        }
+    }
+
     /** Lê o arquivo inteiro e guarda o pico de cada um dos [buckets] trechos. */
     fun waveform(src: File, buckets: Int, cancelled: () -> Boolean, progress: (Float) -> Unit): Waveform {
         PcmDecoder(src.path).use { d ->
@@ -69,7 +96,7 @@ object AudioRender {
      * de mais de 1,5 s (fica 0,25 s de cada lado). O limiar acompanha o chiado de fundo do
      * arquivo (entre −60 e −40 dBFS). Devolve null se não achar som.
      */
-    fun silence(levels: FloatArray, startMs: Long, endMs: Long, middle: Boolean): Triple<Long, Long, List<LongArray>>? {
+    fun silence(levels: FloatArray, startMs: Long, endMs: Long, middle: Boolean, minMs: Long = 1500, padMs: Long = 250): Triple<Long, Long, List<LongArray>>? {
         val a = (startMs / 10).toInt().coerceIn(0, levels.size)
         val b = (endMs / 10).toInt().coerceIn(a, levels.size)
         if (b - a < 2) return null
@@ -93,7 +120,7 @@ object AudioRender {
                 if (!quiet && run >= 0) {
                     val ms0 = run * 10L
                     val ms1 = i * 10L
-                    if (ms1 - ms0 >= 1500) cuts.add(longArrayOf(ms0 + 250, ms1 - 250))
+                    if (ms1 - ms0 >= minMs && ms1 - ms0 > 2 * padMs) cuts.add(longArrayOf(ms0 + padMs, ms1 - padMs))
                     run = -1
                 }
             }

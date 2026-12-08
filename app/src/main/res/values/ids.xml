@@ -6,4 +6,9 @@
     <item name="ctx_open" type="id" />
     <!-- Imagem pedida para uma ImageView da página de músicas. -->
     <item name="audio_art_key" type="id" />
+    <!-- Editor de vídeo aberto por outros apps. -->
+    <item name="video_edit_host" type="id" />
+    <item name="window_home_host" type="id" />
+    <item name="settings_host" type="id" />
+    <item name="folder_pick_host" type="id" />
 </resources>

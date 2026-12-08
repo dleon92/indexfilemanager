@@ -20,8 +20,8 @@ android {
         applicationId = "app.index.files"
         minSdk = 26
         targetSdk = 37
-        versionCode = 43
-        versionName = "0.32.0"
+        versionCode = 44
+        versionName = "0.33.0"
     }
 
     signingConfigs {
@@ -87,4 +87,11 @@ dependencies {
     implementation(libs.libtorrent4j.arm64)
     implementation(libs.libtorrent4j.arm)
     implementation(libs.jump3r)
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effect)
+    // Câmera secreta própria (sem tela de confirmação, foto e vídeo na mesma tela).
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.video)
+    implementation(libs.camerax.view)
 }

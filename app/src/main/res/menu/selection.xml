@@ -72,6 +72,7 @@
 
     <item
         android:id="@+id/sel_protect"
+        android:icon="@drawable/ic_lock"
         android:title="@string/vault_protect"
-        app:showAsAction="never" />
+        app:showAsAction="ifRoom" />
 </menu>

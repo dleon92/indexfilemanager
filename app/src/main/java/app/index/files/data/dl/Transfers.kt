@@ -43,7 +43,11 @@ object Transfers {
         val isUpload get() = kind == UPLOAD
 
         fun add(n: Long) {
-            if (n > 0) bytes.addAndGet(n)
+            if (n <= 0) return
+            bytes.addAndGet(n)
+            // Medidores que sobrevivem ao arquivo: arquivos pequenos terminam antes da medição.
+            meter(if (isUpload) "up" else "down").bytes.addAndGet(n)
+            if (kind == OFFLINE && tag.isNotEmpty()) meter("pin:$tag").bytes.addAndGet(n)
         }
 
         fun set(total: Long) = bytes.set(total)
@@ -55,6 +59,18 @@ object Transfers {
             override fun skip(n: Long): Long = super.skip(n).also { add(it) }
         }
     }
+
+    /** Bytes somados por direção ("down", "up") e por pasta offline ("pin:<id>"), medidos a cada segundo. */
+    private class Meter {
+        val bytes = AtomicLong()
+        var last = 0L
+        @Volatile var speed = 0L
+        @Volatile var seenAt = System.currentTimeMillis()
+    }
+
+    private val meters = ConcurrentHashMap<String, Meter>()
+
+    private fun meter(key: String): Meter = meters.getOrPut(key) { Meter() }
 
     private val seq = AtomicLong(1)
     private val active = ConcurrentHashMap<Long, Entry>()
@@ -95,12 +111,13 @@ object Transfers {
     fun count() = active.size
 
     /** Velocidade somada (baixando, enviando) em bytes/s. */
-    fun speeds(): Pair<Long, Long> {
-        var down = 0L
-        var up = 0L
-        for (e in active.values) if (e.isUpload) up += e.speed else down += e.speed
-        return down to up
-    }
+    fun speeds(): Pair<Long, Long> = (meters["down"]?.speed ?: 0L) to (meters["up"]?.speed ?: 0L)
+
+    /** Velocidade de uma pasta offline (todos os arquivos dela, mesmo os que terminam em instantes). */
+    fun tagSpeed(tag: String): Long = meters["pin:$tag"]?.speed ?: 0L
+
+    /** A pasta offline recebeu bytes nos últimos segundos (entre um arquivo e outro conta como baixando). */
+    fun tagActive(tag: String): Boolean = meters["pin:$tag"]?.let { System.currentTimeMillis() - it.seenAt < 3000 } ?: false
 
     fun addListener(l: () -> Unit) { listeners.add(l) }
     fun removeListener(l: () -> Unit) { listeners.remove(l) }
@@ -116,7 +133,18 @@ object Transfers {
     }
 
     private fun tick() {
-        if (active.isEmpty()) return
+        if (active.isEmpty() && meters.isEmpty()) return
+        val now = System.currentTimeMillis()
+        for ((key, m) in meters) {
+            val b = m.bytes.get()
+            val delta = (b - m.last).coerceAtLeast(0)
+            m.last = b
+            if (delta > 0) m.seenAt = now
+            m.speed = if (m.speed == 0L) delta else (m.speed * 6 + delta * 4) / 10
+            if (delta == 0L && m.speed < 1024) m.speed = 0L
+            // Parado há um tempo: sai (volta ao primeiro byte).
+            if (m.speed == 0L && now - m.seenAt > 10_000) meters.remove(key)
+        }
         for (e in active.values) {
             val b = e.bytes.get()
             val delta = (b - e.last).coerceAtLeast(0)

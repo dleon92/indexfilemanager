@@ -85,6 +85,17 @@
                 android:textColor="#FFFFFFFF"
                 android:textSize="16sp" />
 
+            <!-- Editor de vídeo (fora das pastas protegidas). -->
+            <ImageButton
+                android:id="@+id/video_edit"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/ve_open"
+                android:src="@drawable/ic_edit"
+                android:tint="#FFFFFFFF"
+                android:tooltipText="@string/ve_open" />
+
             <!-- Usar o quadro atual como miniatura (segurar: voltar à automática). -->
             <ImageButton
                 android:id="@+id/video_thumb"

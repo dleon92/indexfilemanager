@@ -44,34 +44,51 @@
             android:paddingVertical="8dp" />
 
         <!-- "Puxar para atualizar" e aviso de "atualizando" (PullRefresh). -->
-        <FrameLayout
+        <LinearLayout
             android:id="@+id/pull"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="top|center_horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_gravity="top"
+            android:layout_marginHorizontal="12dp"
             android:background="@drawable/pull_bg"
             android:contentDescription="@string/refreshing"
-            android:elevation="4dp"
+            android:elevation="6dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
             android:visibility="gone">
 
-            <ImageView
-                android:id="@+id/pull_icon"
+            <FrameLayout
                 android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_refresh"
-                android:tint="?attr/idxAccent" />
+                android:layout_height="24dp">
 
-            <ProgressBar
-                android:id="@+id/pull_spinner"
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_gravity="center"
-                android:indeterminateTint="?attr/idxAccent"
-                android:visibility="gone" />
-        </FrameLayout>
+                <ImageView
+                    android:id="@+id/pull_icon"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_refresh"
+                    android:tint="?attr/idxAccent" />
+
+                <ProgressBar
+                    android:id="@+id/pull_spinner"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:indeterminateTint="?attr/idxAccent"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/pull_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:singleLine="true"
+                android:text="@string/pull_hint"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <ProgressBar
             android:id="@+id/progress"

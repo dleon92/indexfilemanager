@@ -84,6 +84,10 @@ class MusicIndex(private val ctx: Context) {
             out
         }
 
+    /** A música do índice (artista, álbum…), ou null se não está na biblioteca. */
+    fun byKey(rootId: Long, docId: String): MTrack? =
+        tracks("SELECT $cols FROM music_tracks t WHERE t.root_id=? AND t.doc_id=? LIMIT 1", arrayOf(rootId.toString(), docId)).firstOrNull()
+
     fun count(): Int = db.readableDatabase.rawQuery("SELECT COUNT(*) FROM music_tracks", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
     /**
@@ -282,6 +286,7 @@ object MusicScanner {
                 scan(app)
                 runCatching { Genres.fillFromWeb(app) }.onFailure { Log.w(TAG, "gêneros em fonte pública", it) }
                 Genres.refreshPlaylists(app)
+                runCatching { FolderPlaylists.sync(app) }.onFailure { Log.w(TAG, "playlists das pastas", it) }
             } catch (e: Exception) {
                 Log.w(TAG, "varredura de músicas", e)
             } finally {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versão de uma cor (ícones temáticos, Android 13+): película vazada com play e linha do tempo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M32,29h44a4,4 0,0 1,4 4v34a4,4 0,0 1,-4 4H32a4,4 0,0 1,-4 -4V33a4,4 0,0 1,4 -4zM32,31.5h4v3h-4zM40,31.5h4v3h-4zM48,31.5h4v3h-4zM56,31.5h4v3h-4zM64,31.5h4v3h-4zM72,31.5h4v3h-4zM32,65.5h4v3h-4zM40,65.5h4v3h-4zM48,65.5h4v3h-4zM56,65.5h4v3h-4zM64,65.5h4v3h-4zM72,65.5h4v3h-4zM33,37h42a2,2 0,0 1,2 2v22a2,2 0,0 1,-2 2H33a2,2 0,0 1,-2 -2V39a2,2 0,0 1,2 -2zM49,43.5v13l11,-6.5z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30.5,75h14a2.5,2.5 0,0 1,0 5h-14a2.5,2.5 0,0 1,0 -5zM50.5,75h8a2.5,2.5 0,0 1,0 5h-8a2.5,2.5 0,0 1,0 -5zM64.5,75h13a2.5,2.5 0,0 1,0 5h-13a2.5,2.5 0,0 1,0 -5z" />
+</vector>

@@ -3,7 +3,7 @@
 Gerenciador de arquivos Android ultraleve, focado em fotos e vídeos (pastas locais e Google Drive).
 
 > Estado: **todas as fases concluídas** — fase 13 (Polimento e entrega) aprovada em 11/11/2026
-> com a v0.13.1; versão atual v0.32.0 (`dist/index-v0.32.0-fase13.apk`, editor de áudio no Index Music: linha do tempo com zoom e ajuste fino, cortes no começo, no fim e no meio pela posição do seletor, volume, estilos, fades, normalizar, velocidade e tom, filtro de ruído, eco, reverb, remover silêncio, editar tags, prévia (2× ao segurar o play), desfazer/refazer e salvar em MP3 por cima ou em outra pasta, sem regravar o som quando só há cortes; registro de diagnóstico sempre ligado; vídeo de atalho do Drive volta a tocar direto; v0.31.0: editor de fotos no Index Photo: recortar, girar, endireitar, espelhar, ajustes de cor, inverter cores, desenhar, texto, formas, borrar/pixelar, com textos e formas ajustáveis depois de colocados, desfazer/refazer e salvar por cima ou como outro arquivo mantendo os dados da foto; módulos renomeados para Index Music, Index Cinema, Index Photo, Index Documents e Index Web (antes iVibes, iCinema, iPhoto, iDocuments e iWeb); iVibes: player de música com playlists, gêneros, capas e artistas de fontes públicas, segundo plano e tela de bloqueio; gerenciador de downloads com links, torrents e a atividade do próprio Index (miniaturas, offline, envios) com velocidade; Drive offline com pausa, retomada e pastas parcialmente offline; pasta de galeria no atalho do ícone; iCinema: girar a tela, sincronizar a legenda em tempo real, buscar legenda no OpenSubtitles e legenda ligada sozinha, quadro do vídeo como miniatura; configurações organizadas por módulo; tela de erro em vez de fechar; Android 10 ou anterior sem o seletor de pastas do sistema, como centrais multimídia: "Adicionar pasta local" usa o seletor próprio pelo caminho com a permissão de armazenamento comum, em vez de fechar, e o IndexWeb liga com essa mesma permissão; atalhos de teclado como no Explorador do Windows no app e no IndexWeb: setas pela grade, seleção com Shift/Ctrl, digitar o nome, copiar/recortar/colar, propriedades e modos de exibição; PDF com senha no leitor do app, com a opção de lembrar a senha cifrada no aparelho; Drive guardado de vez: miniaturas num arquivo permanente próprio, pastas abrem da cópia salva com o registro de mudanças do Drive e continuam navegáveis sem rede; IndexWeb baixa pela página com janela de progresso própria de cada layout e salva no fim; abre arquivos em nova aba, avisa antes de sair no meio de uma transferência, explica as falhas com "Tentar de novo" e pergunta se desliga ao fim do envio; senha salva no navegador, instalar como app e Locais na coluna de pastas; botões flutuantes Recentes, Downloads e IndexWeb (liga/desliga); IndexWeb: arquivos pelo navegador do computador, do celular ou do tablet, com 6 layouts à escolha; atalhos no ícone do app e de pastas na tela inicial; digitalizar documentos; player de vídeo; "Salvar no Index" no compartilhar; Recentes do Drive; leitor de documentos: PDF, Word (docx e
+> com a v0.13.1; versão atual v0.33.0 (`dist/index-v0.33.0-fase13.apk`, destaques: pastas bloqueadas mais práticas (bloquear com um toque, uma só autenticação, a do aparelho ou a do app, seção oculta que aparece com três deslizes para cima na tela inicial) e câmera secreta (câmera própria com foto, vídeo, rajada e flash, que grava direto numa pasta interna sempre bloqueada, sem passar pela galeria, com atalho próprio na tela inicial e na gaveta); também painel "Este aparelho" na tela inicial, gerenciador de atividades dentro do gerenciador de arquivos, excluir na pesquisa e no sorteio, localizar arquivos duplicados e parecidos (inclusive no Drive e em pastas bloqueadas), barra da pasta com três botões, Drive offline em pasta pública, apresentação na primeira abertura e editor de fotos em paisagem; v0.32.0: editor de áudio no Index Music: linha do tempo com zoom e ajuste fino, cortes no começo, no fim e no meio pela posição do seletor, volume, estilos, fades, normalizar, velocidade e tom, filtro de ruído, eco, reverb, remover silêncio, editar tags, prévia (2× ao segurar o play), desfazer/refazer e salvar em MP3 por cima ou em outra pasta, sem regravar o som quando só há cortes; registro de diagnóstico sempre ligado; vídeo de atalho do Drive volta a tocar direto; v0.31.0: editor de fotos no Index Photo: recortar, girar, endireitar, espelhar, ajustes de cor, inverter cores, desenhar, texto, formas, borrar/pixelar, com textos e formas ajustáveis depois de colocados, desfazer/refazer e salvar por cima ou como outro arquivo mantendo os dados da foto; módulos renomeados para Index Music, Index Cinema, Index Photo, Index Documents e Index Web (antes iVibes, iCinema, iPhoto, iDocuments e iWeb); iVibes: player de música com playlists, gêneros, capas e artistas de fontes públicas, segundo plano e tela de bloqueio; gerenciador de downloads com links, torrents e a atividade do próprio Index (miniaturas, offline, envios) com velocidade; Drive offline com pausa, retomada e pastas parcialmente offline; pasta de galeria no atalho do ícone; iCinema: girar a tela, sincronizar a legenda em tempo real, buscar legenda no OpenSubtitles e legenda ligada sozinha, quadro do vídeo como miniatura; configurações organizadas por módulo; tela de erro em vez de fechar; Android 10 ou anterior sem o seletor de pastas do sistema, como centrais multimídia: "Adicionar pasta local" usa o seletor próprio pelo caminho com a permissão de armazenamento comum, em vez de fechar, e o IndexWeb liga com essa mesma permissão; atalhos de teclado como no Explorador do Windows no app e no IndexWeb: setas pela grade, seleção com Shift/Ctrl, digitar o nome, copiar/recortar/colar, propriedades e modos de exibição; PDF com senha no leitor do app, com a opção de lembrar a senha cifrada no aparelho; Drive guardado de vez: miniaturas num arquivo permanente próprio, pastas abrem da cópia salva com o registro de mudanças do Drive e continuam navegáveis sem rede; IndexWeb baixa pela página com janela de progresso própria de cada layout e salva no fim; abre arquivos em nova aba, avisa antes de sair no meio de uma transferência, explica as falhas com "Tentar de novo" e pergunta se desliga ao fim do envio; senha salva no navegador, instalar como app e Locais na coluna de pastas; botões flutuantes Recentes, Downloads e IndexWeb (liga/desliga); IndexWeb: arquivos pelo navegador do computador, do celular ou do tablet, com 6 layouts à escolha; atalhos no ícone do app e de pastas na tela inicial; digitalizar documentos; player de vídeo; "Salvar no Index" no compartilhar; Recentes do Drive; leitor de documentos: PDF, Word (docx e
 > doc) com formatação, aberto também por outros apps, Excel, PowerPoint, LibreOffice, texto, Markdown, CSV, RTF). A fase 4 (senha) foi absorvida pelas fases
 > 6 (bloqueio do app) e 8 (pastas protegidas). Planejamento e histórico das decisões em `contexto.txt`.
 
@@ -976,6 +976,225 @@ No app (teclado físico) e no IndexWeb, em todos os layouts:
   outro formato vira `.mp3` com o mesmo nome) ou como outro arquivo (`_editado.mp3`). A fila do
   player passa a tocar o arquivo novo e a biblioteca é varrida de novo.
 
+## Drive offline em pasta pública (v0.33.0)
+
+Ao manter uma pasta (ou a raiz) do Drive offline, o Index pergunta onde guardar a cópia:
+
+- **Pasta privada:** só o Index enxerga (como antes: `filesDir/drive_offline/<id>/<nome>`).
+- **Pasta pública:** outros apps também enxergam. Escolhe-se uma pasta do armazenamento interno
+  (seletor do sistema quando existe; sem ele, como nas centrais multimídia, o seletor do Index, com
+  "Nova pasta"). Recusadas: a raiz do armazenamento, a pasta `Android/`, o cartão SD (no Android 10 o
+  modo legado não grava nele) e pastas que contenham ou estejam dentro do destino de outra marcação.
+  Gravação pelo caminho: Android 10 com `requestLegacyExternalStorage` + `WRITE_EXTERNAL_STORAGE`,
+  Android 11+ com `MANAGE_EXTERNAL_STORAGE` (sem a permissão, a opção aparece desativada, com o
+  motivo e o atalho para conceder).
+
+Na pasta pública:
+
+- As subpastas do Drive são mantidas, com o nome real dos arquivos; repetidos na mesma pasta ganham
+  " (2)", " (3)" (quem já tem nome o mantém) e um arquivo que não é do Index nunca é sobrescrito.
+- Renomeado ou movido no Drive: a cópia é movida, sem baixar de novo.
+- O download parcial fica oculto na pasta de destino (`.nome.<data>.part`) e só ganha o nome real no
+  fim; a continuação por Range segue igual.
+- A sincronização continua só do Drive para o aparelho. Cópia apagada ou alterada por fora (tamanho ou
+  data do arquivo diferente da gravada) é baixada de novo.
+- Apagar (saiu do Drive, desmarcada ou "Remover tudo"): só os arquivos que o Index baixou e registrou,
+  e só se ainda forem os gravados por ele. Arquivos colocados por fora e a pasta escolhida nunca são
+  apagados; subpastas só saem se ficarem realmente vazias.
+- Cada arquivo baixado, movido ou apagado é avisado ao índice de mídia (`MediaScannerConnection`, em
+  lote; os apagados também saem pelo caminho), para outros apps verem na hora.
+
+"Onde guardar…" (menu da pasta e da marcação no gerenciador de atividades) troca uma marcação entre
+privada e pública ou de pasta pública. As cópias já baixadas são movidas: no mesmo sistema de arquivos
+por `renameTo`; entre a área privada e o armazenamento compartilhado (Android 10), copiadas para uma
+parte oculta e o original apagado só no fim, na fila da sincronização, com o andamento no gerenciador
+de downloads, retomável e respeitando a pausa.
+
+**Nos dois sentidos (opcional, por pasta pública):** com "Sincronizar nos dois sentidos" ligado, cada
+sincronização percorre a pasta pública antes de baixar:
+
+- arquivo novo colocado por fora sobe para a pasta correspondente no Drive (subpastas novas são
+  criadas lá); se já houver no Drive um arquivo com o mesmo nome e tamanho ainda sem cópia, ele é
+  adotado em vez de enviado de novo;
+- cópia do Index alterada por fora (tamanho ou data diferente da gravada) com o Drive sem mudança vira
+  nova versão do mesmo arquivo no Drive (o Drive guarda a anterior);
+- alterada dos dois lados: a do aparelho ganha " (conflito)" no nome e sobe como outro arquivo, e a do
+  Drive volta a ser baixada no nome original;
+- renomeado ou movido por fora (um arquivo desconhecido com o mesmo tamanho e data de uma cópia que
+  sumiu, e só um): renomeia/move o arquivo no Drive, sem enviar de novo;
+- apagado por fora: vai para a lixeira do Drive (30 dias para recuperar, nunca exclusão definitiva);
+  subpasta apagada por fora (que tinha cópias do Index) também. Pasta pública indisponível
+  (armazenamento não montado, sem permissão): nada é apagado;
+- o Drive mudou desde a última sincronização: a versão dele ganha (apagado ou renomeado aqui, o arquivo
+  do Drive volta a ser baixado), e nada se perde;
+- ignora arquivos e pastas ocultos e arquivos mexidos há menos de 1 minuto (ainda sendo copiados);
+  respeita o "só Wi-Fi" e a pausa da pasta; o envio aparece no gerenciador de atividades.
+
+Banco v16: `drive_pins.upload` (desligado nas marcações de antes). Banco v15: `drive_pins.mode` e `drive_pins.dest` (as marcações de antes ficam privadas);
+`drive_offline.local_path` (caminho de cada cópia; vazio = o lugar de antes, pelo id) e
+`drive_offline.local_mtime` (data do arquivo gravado, para saber se foi mudado por fora). As pastas
+públicas já usadas ficam guardadas nas preferências e nunca são apagadas pela limpeza. O
+`external-path` do FileProvider (já existente) cobre o `shareUri` das cópias públicas.
+
+O antigo "Gerenciador de downloads" passa a se chamar **Gerenciador de atividades** (mostra também
+envios ao Drive, o offline e o cache em andamento, não só downloads).
+
+### Apresentação e módulos (v0.33.0)
+
+Na primeira abertura depois de **instalado** (`firstInstallTime == lastUpdateTime`; quem atualiza
+não vê) o Index abre a `IntroActivity`:
+
+1. **Permissões**: acesso aos arquivos (Android 11+: "Acesso a todos os arquivos"; até o 10:
+   leitura/gravação), notificações (Android 13+) e internet (automática). Cada uma mostra
+   "Conceder" ou "Concedida"; dá para seguir sem conceder.
+2. **"O Index é mais que um gerenciador de arquivos"**: cada módulo (`IndexModules.ALL`) com o que
+   faz, **Atalho na tela inicial** (`requestPinShortcut`, a tela inicial confirma) e **gaveta de
+   apps** (liga/desliga o `activity-alias` do módulo, sem fechar o app).
+
+**Configurações por app:** cada app mostra só as opções dele e, no fim, **Outros apps** (os demais,
+com Abrir, Atalho na tela inicial, ícone na gaveta e Configurações deles). O gerenciador de arquivos
+lista Aparência, Arquivos, Miniaturas, Drive, IndexWeb, Segurança e Dados; Index Music, Cinema,
+Photo e Documents mostram a seção deles (engrenagem no topo da página inicial, em `SettingsActivity`,
+na tarefa do app); os editores e o Gerenciador de atividades (menu ⋮ → Outros apps) só têm "Outros
+apps". As configurações do gerenciador abrem sempre no próprio Index (`ACTION_SETTINGS`). Os ícones da gaveta passaram para
+`activity-alias` (`app.index.files.launcher.*`): Cinema, Music, Editor de fotos e Editor de filmes
+vêm ligados (como antes); Player de fotos, Documentos, Editor de músicas (janela nova,
+`AudioEditWindow`) e Gerenciador de atividades vêm desligados. Player de fotos, Documentos e Editor
+de músicas ganharam página inicial (escolher arquivo); o atalho do Gerenciador de atividades abre o
+Index direto no gerenciador.
+
+### Tela inicial com "Este aparelho" (v0.33.0)
+
+A tela inicial do gerenciador e "Gerenciar pastas" mostravam a mesma lista. Agora a tela inicial abre com um
+painel **Este aparelho**: nome do aparelho, armazenamento interno e cartões SD/USB (usado, total e livre; a barra fica
+laranja acima de 90%), memória, bateria (carga, se está carregando, temperatura) e quantas pastas e itens estão
+liberados. Abaixo vem "Minhas pastas". No tablet com painel lateral, o painel aparece à direita, no lugar onde antes
+só havia a dica "Escolha uma pasta". Só números do sistema; nenhum nome de arquivo. Atualiza ao voltar para o app.
+"Gerenciar pastas" e o painel lateral continuam só com a lista.
+
+### Pastas bloqueadas mais práticas (v0.33.0)
+
+"Pastas protegidas" virou **Pastas bloqueadas**, com menos passos:
+- **Bloquear num toque**: toque e segure a pasta → cadeado na barra (ou Gerenciar pastas → ⋮ → Bloquear pasta). Sem
+  explicação nem escolha de método: some do Index na hora e um aviso diz onde abrir. Só se o celular não tiver bloqueio
+  de tela (nem o app) a primeira vez pede para criar a senha da lista.
+- **Uma autenticação só**: a digital/rosto/bloqueio do celular (ou a senha do app, se o bloqueio do app estiver ligado)
+  abre a lista e todas as pastas, até rebloquear (sair da lista ou o tempo fora do app). Pastas antigas com senha
+  própria passam a seguir a mesma regra; "Trocar senha" saiu.
+- **Atalho secreto na tela inicial**: três arrastos rápidos para cima (em até 3 s) revelam o cartão "Pastas
+  bloqueadas" logo abaixo de "Este aparelho", com vibração. Ele some de novo ao sair da tela ou do app. O item do menu ⋮
+  saiu; Configurações → Segurança continua como caminho alternativo.
+- Continuam ocultas como antes (listagem, busca, contagens, miniaturas, IndexWeb), com índice e miniaturas cifrados.
+
+### Gerenciador de atividades dentro do gerenciador de arquivos (v0.33.0)
+
+O Gerenciador de atividades deixou de ser tratado como um app à parte: saiu da apresentação e de "Outros apps", e o
+menu dele perdeu "Outros apps". As configurações dele, antes um diálogo de lista, viraram a categoria **Gerenciador
+de atividades** nas Configurações do gerenciador de arquivos, no padrão das outras: seção Downloads (ao mesmo tempo,
+partes por arquivo, pasta padrão, ao concluir) e seção Atalho (ícone na gaveta de apps e adicionar à tela inicial).
+O ⋮ → Configurações do gerenciador abre direto essa categoria. Atalhos e ícone já criados continuam funcionando.
+
+### Excluir na pesquisa e no sorteio; arquivos duplicados (v0.33.0)
+
+- **Excluir na pesquisa e no sorteio**: a seleção da pesquisa ganhou a lixeira, e o sorteio (inclusive com
+  subpastas) deixou de ser só leitura para excluir. Cada item é apagado na pasta dele (`FileOps.deleteScattered`,
+  agrupado por raiz e pasta; `ScatterDelete` confirma e checa a permissão de escrita). A lista tira só o que saiu de
+  fato. `ListingCache.filesUnder` e `VaultIndex.filesUnder` passaram a preencher raiz, pasta e caminho de cada item.
+- **Arquivos duplicados**: botão ao lado do sorteio na navegação. Pergunta "nesta pasta e subpastas" ou "em todas as
+  pastas". `Duplicates` parte do índice: agrupa por tamanho, compara os primeiros 64 KB (aparelho) e confirma com o MD5
+  do arquivo inteiro; no Drive o MD5 vem da API, sem baixar, então celular e Drive também se comparam. O mesmo arquivo
+  visto por duas raízes conta uma vez (apagar a "cópia" apagaria o único). Pastas bloqueadas ficam de fora.
+- Tela de duplicados: grupos (os que mais liberam espaço primeiro) com miniatura, pasta e data de cada cópia. A mais
+  antiga vem como **FICA**, as outras marcadas como **SERÁ EXCLUÍDO**. Tocar abre o arquivo para conferir; a caixa (ou
+  toque longo) marca/desmarca; nunca deixa marcar todas as cópias de um grupo. "Excluir N" apaga em lote; ⋮ tem
+  "Marcar todas menos uma" e "Desmarcar tudo". A busca continua ao girar a tela.
+- **Parecidos** (v0.33.0): a janela do botão pergunta onde (esta pasta ou todas) e o quê (idênticos ou parecidos).
+  Nos parecidos basta um critério: **nome** (sem extensão, acentos, marcas de cópia como "(1)", "- Cópia", "copy",
+  "_2" e pontuação: igual, ou até 15% de letras diferentes, mesmo tipo; nomes que diferem só nos números, como a
+  sequência da câmera, não contam), **duração** de vídeo/áudio de 10 s ou mais com até 1 s de diferença
+  (MediaMetadataRetriever no aparelho; no Drive, a duração que o próprio Drive informa, até 300 vídeos) ou **tamanho**
+  com até 1% de diferença a partir de 1 MB, mesmo tipo e extensão (fotos: só junto com a data, até 1 dia, ou o nome).
+  Tamanho e duração comparam contra o primeiro do grupo, sem encadear. O cabeçalho diz por que o grupo se formou e
+  cada linha mostra tamanho e duração. Nada vem marcado: abra e confira antes de excluir.
+- O botão passou a ficar sempre na barra (no Drive ele não aparecia).
+- **Dentro das pastas bloqueadas** também: "nesta pasta" ou "em toda a pasta bloqueada" (as outras pastas ficam de
+  fora). Lê pelo índice cifrado e pelo `VaultSource` dela, exclui pela mesma via, e a tela segura o desbloqueio enquanto
+  existe (sai junto ao trancar). Logo depois de abrir a pasta bloqueada, o índice dela ainda pode estar sendo montado.
+
+### Barra da pasta com três botões (v0.33.0)
+
+Na exibição de pastas a barra ficou só com **Pesquisar**, **Ordenar** e **⋮** (em Recentes também o filtro, que só existe
+lá). O ⋮ tem, nesta ordem: **Novo** (pasta, enviar arquivos, digitalizar), **Sortear** (abre o painel do sorteio com o
+botão Sortear; "Sortear de novo" continua na faixa do sorteio), **Localizar duplicados**, **Carregar miniaturas**,
+**Gerenciador de atividades** e **Configurações**. Saiu "Tamanho das miniaturas" (maiores/menores): a pinça, Ctrl + roda
+e Ctrl +/− continuam mudando o tamanho e alternando entre grade e lista. Na pesquisa o ⋮ fica com Sortear e Carregar
+miniaturas. "Mais opções" chegou a existir e saiu: selecionar segue pelo toque longo; manter uma pasta do Drive offline,
+pela seleção da pasta (na pasta de cima); onde guardar e baixar de novo, pelo Gerenciador de atividades; músicas, pelo
+Index Music. "Definir como pasta inicial" (subpasta) e "Tocar músicas da pasta" ficaram sem atalho no ⋮.
+
+### Câmera secreta (v0.33.0)
+
+Atalho "Câmera" (ícone de câmera comum, sem a marca do Index) que abre a **câmera própria do Index** (CameraX); cada foto
+ou vídeo vai direto para a **pasta bloqueada interna "Câmera secreta"**, sem passar pela galeria. Começou com a câmera
+do sistema (`ACTION_IMAGE_CAPTURE`), mas ela mostrava "Confirmar / Repetir" a cada foto e abria num modo só (foto ou
+vídeo), sem como mudar isso de fora; por isso a câmera própria.
+
+- Tela: visualização em tela inteira, Foto | Vídeo embaixo, disparador (branco em foto, vermelho em vídeo, quadrado
+  durante a gravação com cronômetro em cima), trocar câmera (frente/trás), flash desligado/automático/ligado (em vídeo,
+  lanterna), pinça para zoom, toque para focar e botões de volume para disparar. Sem confirmação: cada disparo já guarda.
+- Fotos em sequência: o disparo é imediato (`CAPTURE_MODE_ZERO_SHUTTER_LAG`, que cai para o de menor espera onde o
+  aparelho não suporta) e a próxima foto não espera a anterior ser gravada (até 3 em andamento). Segurar o disparador
+  (ou o volume) faz rajada, cerca de 4 fotos por segundo. Sem clarão na tela: vibra e o disparador encolhe.
+- Os arquivos são gravados com ".part" no fim e só perdem o sufixo quando estão completos, então `flush` (um de cada
+  vez) nunca leva uma foto ou um vídeo pela metade.
+- Grava num arquivo privado (`files/secretcam/`) e `SecretCamera.flush` leva para a pasta bloqueada em segundo plano; se
+  não der para guardar, o arquivo espera e vai na próxima abertura. Sair da tela durante um vídeo encerra e guarda.
+- Não mostra nada do que foi gravado e não pede o bloqueio do app (só grava); fica fora dos recentes e com FLAG_SECURE.
+- Permissões novas: câmera e microfone (som dos vídeos), pedidas só ao abrir a câmera secreta. Sem o microfone o vídeo
+  sai mudo; sem a câmera aparece "Permitir" (na segunda recusa, abre as configurações do app).
+- Configurações → Segurança: ícone na gaveta (vem desligado) e adicionar à tela inicial. Não há escolha de destino.
+- **Pasta interna, sempre:** tudo vai para "Câmera secreta", uma pasta no armazenamento privado do Index
+  (`files/secret_camera/`, invisível para a galeria e outros apps, sem precisar de "Acesso a todos os arquivos"). Ela é
+  criada já bloqueada (`VaultEntry.fixed`, `SecretCamera.ensureInternal`) e não pode ser desbloqueada: o item
+  "Desbloquear" não aparece e `Vault.unprotect`/`Protection.unprotect` recusam. Atenção: o conteúdo some se o app for desinstalado ou os dados forem apagados
+  (o backup do Android está desligado); para guardar fora, copie os arquivos pelo Index.
+
+### Editor de fotos em paisagem (v0.33.0)
+
+Como o editor de vídeo, o editor de fotos gira a tela para paisagem enquanto está aberto (volta ao
+fechar): a foto à esquerda e, à direita, um painel com fechar/desfazer/refazer/salvar no topo e as
+ferramentas em seções que abrem e fecham (Recortar e endireitar, Girar, Espelhar, Cores, Desenhar
+e anotar, Ocultar), em grade de dois botões. Os controles da ferramenta ativa (proporções, sliders,
+cores) aparecem dentro da seção dela; as seções recolhidas ficam lembradas enquanto o app está aberto.
+
+**Itens ajustáveis como no editor de vídeo:** borrar/pixelar virou uma área (`EdObj.ObscureObj`)
+que se move, estica e gira como as formas, com "Foto inteira" para cobrir tudo; tipo e intensidade
+mudam a área selecionada. Formas (exceto linha e seta, que têm as pontas), textos e áreas ganharam
+giro (`rot`, bolinha em cima, encaixa em 0°/90°/180°), cantos para esticar livremente, o quadradinho
+âmbar fora do canto de baixo à direita para o tamanho sem distorcer (texto: os cantos já mantêm a
+proporção) e o ✕ para excluir. "Trazer para frente" e "Enviar para trás" trocam a ordem das camadas;
+a área borrada esconde o que está embaixo dela, inclusive textos e formas (`EditOp.drawObjects`
+desenha em camada, na tela e ao gravar). "Borrar ou pixelar" fica na seção Desenhar e anotar, junto
+das formas (a seção Ocultar saiu). Como no editor de vídeo, Retângulo e Círculo também fazem
+quadrado e círculo perfeitos: ao desenhar ou esticar pelos cantos, perto de largura = altura o ímã
+encaixa em 1:1 (aviso "1:1" em âmbar e um toque de vibração); as opções Quadrado e Oval saíram.
+
+No editor de vídeo, os itens sobrepostos selecionados também têm "Trazer para frente" e "Enviar para
+trás": o item passa por cima (ou por baixo) do vizinho visível naquele momento; a ordem da lista
+`overlays` é a de desenho na prévia e na exportação.
+
+## Próximas etapas (planejadas)
+
+- **Lixeira local**: excluir no aparelho manda para uma lixeira do Index (restaurar, esvaziar, apagar sozinho após um
+  prazo), com chave em Configurações para desativar e voltar à exclusão definitiva. Detalhes em `contexto.txt`.
+- **Câmera secreta, modo Pacote**: terceiro modo (Foto | Pacote | Vídeo) em que um clique gera várias versões da mesma
+  foto com o mesmo nome e um sufixo (`20261208_020220_default`, `_hdr`, `_night`…), para processar depois. Itens
+  ligados em Configurações (os que o aparelho não suporta aparecem desligados): normal, HDR e noturno do fabricante
+  (CameraX Extensions, +`camera-extensions`), RAW (DNG), bracketing de exposição (−2/0/+2 EV), pilha de quadros
+  (empilhar contra ruído), bracketing de foco e Ultra HDR. Mais lento (3–5 s com noturno) e pesado (>30 MB por clique
+  com RAW e bracketing); o modo Foto continua rápido. Depois, talvez juntar os pacotes no Index Photo. Aguardando os
+  testes da câmera atual. Detalhes em `contexto.txt`.
+
 ## Dependências
 
 | Dependência | Motivo |
@@ -987,11 +1206,14 @@ No app (teclado físico) e no IndexWeb, em todos os layouts:
 | `androidx.media3:media3-exoplayer` e `media3-ui` 1.8.0 | Player de vídeo (v0.17.0): MKV/AVI/FLV, legendas embutidas e externas, troca de trilha, o que o `MediaPlayer` do Android não cobre. Da `media3-ui` só `SubtitleView` e `AspectRatioFrameLayout` (controles próprios). +525 KB após R8. |
 | `androidx.media3:media3-session` 1.8.0 | iVibes (v0.30.0): tocar em segundo plano com a notificação de mídia, tela de bloqueio, botões de fone/Bluetooth e central do carro. É a forma suportada de expor o player ao sistema; mesma versão do player de vídeo. |
 | `de.sciss:jump3r` 1.0.5 | Editor de áudio: salvar em MP3. O Android decodifica MP3, mas não tem codificador; o jump3r é a LAME portada para Java puro (LGPL v2.1+, sem nativas). A classe pronta dele usa `javax.sound` (ausente no Android), então os módulos de codificação são ligados à mão em `Mp3Encoder`. +122 KB no APK após R8. |
+| `androidx.camera:camera-camera2`, `-lifecycle`, `-video`, `-view` 1.7.0 | Câmera secreta própria (v0.33.0): a câmera do sistema, chamada por outro app, mostra "Confirmar / Repetir" a cada foto e não troca entre foto e vídeo. O CameraX é a biblioteca oficial que resolve as diferenças entre câmeras dos fabricantes (Camera2 direto seria muito código e frágil); o `-view` traz a visualização com zoom e foco por toque. |
+| `androidx.media3:media3-transformer` e `media3-effect` 1.8.0 | Editor de vídeo: exportar com cortes, efeitos e itens sobrepostos (`VideoExport`, `Render`) e efeitos na GPU (`LensEffect`, `PreviewFx`). O Android só tem `MediaCodec`/`MediaMuxer` crus; o Transformer é o caminho oficial para recodificar com efeitos, e é da mesma versão do player. |
 | `org.libtorrent4j:libtorrent4j` 2.1.0-39 (+ nativas arm64 e arm) | Gerenciador de downloads (v0.30.0): torrents e links magnet. Não há implementação de BitTorrent no Android; a libtorrent (C++) é a referência. É a maior parte do salto do APK (de ~1,7 MB para ~13,7 MB), por causa das bibliotecas nativas das duas arquiteturas. |
 
 Nenhuma outra (v0.19.0 a v0.29.1 não trouxeram nenhuma, a v0.30.0 só as duas acima, a v0.31.0 nenhuma,
 pois o editor de fotos usa só o Canvas do Android, e o editor de áudio só o jump3r: o servidor do
-IndexWeb e o mDNS são próprios, e o OpenSubtitles é chamado pela API REST com `HttpURLConnection`). Kotlin vem embutido no AGP 9.
+IndexWeb e o mDNS são próprios, e o OpenSubtitles é chamado pela API REST com `HttpURLConnection`); o Media3
+Transformer/Effect veio com o editor de vídeo e a v0.33.0 traz o CameraX. Kotlin vem embutido no AGP 9.
 
 ## Histórico do APK release
 
@@ -1052,3 +1274,4 @@ IndexWeb e o mDNS são próprios, e o OpenSubtitles é chamado pela API REST com
 | v0.30.0-fase13 (iVibes, gerenciador de downloads com torrent, offline com pausa, legendas e configurações por módulo) | 14.086.596 bytes (13.756 KB) | — |
 | v0.31.0-fase13 (editor de fotos no Index Photo e módulos renomeados para Index …) | 14.118.216 bytes (13.787 KB) | — |
 | v0.32.0-fase13 (editor de áudio no Index Music e registro de diagnóstico) | 14.258.328 bytes (13.924 KB) | — |
+| v0.33.0-fase13 (pastas bloqueadas mais práticas e câmera secreta) | 15.392.407 bytes (15.032 KB) | — |

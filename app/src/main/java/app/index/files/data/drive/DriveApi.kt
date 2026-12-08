@@ -28,7 +28,7 @@ object DriveApi {
     private const val SHORTCUT = "application/vnd.google-apps.shortcut"
     private const val BASE = "https://www.googleapis.com/drive/v3/"
     private const val FIELDS =
-        "nextPageToken,files(id,name,mimeType,size,modifiedTime,thumbnailLink,shortcutDetails(targetId,targetMimeType))"
+        "nextPageToken,files(id,name,mimeType,size,modifiedTime,md5Checksum,thumbnailLink,shortcutDetails(targetId,targetMimeType))"
     private const val MAX_TRIES = 6
     private const val TAG = "Drive"
 
@@ -198,7 +198,11 @@ object DriveApi {
             size = o.optString("size").toLongOrNull() ?: 0L,
             modified = modified,
             isDir = mime == FOLDER,
-        ).also { it.thumbUrl = o.optString("thumbnailLink").ifEmpty { null } }
+        ).also {
+            it.thumbUrl = o.optString("thumbnailLink").ifEmpty { null }
+            // Atalho: o código é do atalho (não vem); o alvo fica sem, e vale a data.
+            it.md5 = if (o.optString("mimeType") == SHORTCUT) null else o.optString("md5Checksum").ifEmpty { null }
+        }
     }
 
     private fun getText(ctx: Context, url: String): String = call(ctx, url) { it.readBytes().toString(Charsets.UTF_8) }
@@ -222,7 +226,7 @@ object DriveApi {
 
     // ---- Edição (fase 7; escopo drive) ----
 
-    private const val ITEM_FIELDS = "id,name,mimeType,size,modifiedTime,thumbnailLink"
+    private const val ITEM_FIELDS = "id,name,mimeType,size,modifiedTime,md5Checksum,thumbnailLink"
 
     /**
      * Atalho do Drive: a listagem traz o atalho, que não tem tamanho; sem ele não há streaming.
@@ -241,6 +245,16 @@ object DriveApi {
             it.thumbUrl = item.thumbUrl
         }
     }
+
+    /** Código do conteúdo (MD5) de um arquivo; null em Documentos Google e atalhos. */
+    fun md5(ctx: Context, id: String): String? =
+        JSONObject(getText(ctx, BASE + "files/${enc(id)}?fields=md5Checksum&supportsAllDrives=true"))
+            .optString("md5Checksum").ifEmpty { null }
+
+    /** Duração de um vídeo (ms) pelo próprio Drive, sem baixar; null se o Drive não souber. */
+    fun videoDurationMs(ctx: Context, id: String): Long? =
+        JSONObject(getText(ctx, BASE + "files/${enc(id)}?fields=videoMediaMetadata(durationMillis)&supportsAllDrives=true"))
+            .optJSONObject("videoMediaMetadata")?.optString("durationMillis")?.toLongOrNull()
 
     /** Pais diretos do arquivo (um atalho aparece numa pasta que não é pai do alvo). */
     fun parents(ctx: Context, id: String): List<String> {

@@ -49,7 +49,7 @@ import app.index.files.web.WebService
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 
 /** Activity única; as telas são Fragments simples, sem biblioteca de navegação. */
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), SettingsHost {
 
     /** Id da raiz sendo readicionada, ou -1 para adicionar uma nova. */
     private var replaceRootId = -1L
@@ -151,7 +151,8 @@ class MainActivity : AppCompatActivity() {
         replaceRootId = savedInstanceState?.getLong(S_REPLACE, -1L) ?: -1L
         if (savedInstanceState == null) {
             if (!readShare(intent)) return
-            pendingShortcut = intent?.action?.takeIf { it == ACTION_RECENT || it == ACTION_SCAN || it == ACTION_WEB || it == FolderShortcut.ACTION_OPEN_ROOT || it == GalleryShortcut.ACTION }
+            pendingShortcut = if (isActivitiesIntent(intent)) ACTION_ACTIVITIES
+            else intent?.action?.takeIf { it == ACTION_RECENT || it == ACTION_SETTINGS || it == ACTION_SCAN || it == ACTION_WEB || it == FolderShortcut.ACTION_OPEN_ROOT || it == GalleryShortcut.ACTION }
             shortcutRoot = intent?.getLongExtra(FolderShortcut.EXTRA_ROOT, 0L) ?: 0L
         } else {
             @Suppress("DEPRECATION")
@@ -171,6 +172,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 fm.beginTransaction().replace(R.id.content, HomeFragment()).commit()
                 openStartOrShortcut()
+                if (intent?.action == Intent.ACTION_MAIN && pendingShortcut == null) IntroActivity.maybeShow(this)
             }
         }
         fm.addOnBackStackChangedListener { syncToolbar() }
@@ -188,6 +190,7 @@ class MainActivity : AppCompatActivity() {
         // Toque na notificação do player de áudio: abre o player por cima.
         if (savedInstanceState == null && intent?.action == ACTION_PLAYER) Bg.main.post { openAudioPlayer() }
         if (savedInstanceState == null && intent?.action == ACTION_MUSIC) Bg.main.post { openMusicHome() }
+        if (savedInstanceState == null && intent?.action in MODULE_HOMES) Bg.main.post { openModuleHome(intent.action!!) }
         if (savedInstanceState == null) readDownloadIntent(intent)
         // Downloads que estavam em andamento quando o app fechou voltam a baixar.
         app.index.files.data.dl.Downloads.DownloadsUiHook.run = { a, d, folder ->
@@ -200,6 +203,14 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         if (intent.action == ACTION_PLAYER) openAudioPlayer()
         if (intent.action == ACTION_MUSIC) openMusicHome()
+        if (intent.action in MODULE_HOMES) openModuleHome(intent.action!!)
+        if (isActivitiesIntent(intent)) {
+            if (AppLock.needsUnlock(this)) audioPending = ACTION_ACTIVITIES else openDownloadManager()
+        }
+        if (intent.action == ACTION_SETTINGS) {
+            if (AppLock.needsUnlock(this)) audioPending = ACTION_SETTINGS else Bg.main.post { openSettingsHome() }
+        }
+        if (intent.action == ACTION_CONNECT && !AppLock.needsUnlock(this)) askConnect()
         readDownloadIntent(intent)
         if (intent.action == GalleryShortcut.ACTION && !AppLock.needsUnlock(this)) openGallery()
     }
@@ -208,16 +219,37 @@ class MainActivity : AppCompatActivity() {
 
     private var audioBar: app.index.files.ui.audio.MiniBar? = null
 
+    /** Player e página de músicas: na janela própria do Index Music (depois de desbloquear). */
+    private var audioPending: String? = null
+
     fun openAudioPlayer() {
-        if (isFinishing || supportFragmentManager.isStateSaved) return
-        app.index.files.ui.audio.AudioFragment.open(this)
-        refreshAudioBar()
+        if (isFinishing) return
+        if (AppLock.needsUnlock(this)) { audioPending = ACTION_PLAYER; return }
+        app.index.files.ui.audio.AudioActivity.player(this)
     }
 
-    /** Página de músicas (atalho do ícone, menu): por cima de tudo, abaixo do player. */
+    /** Página de músicas (atalho do ícone, menu), na janela do Index Music. */
     fun openMusicHome() {
-        if (isFinishing || supportFragmentManager.isStateSaved) return
-        app.index.files.ui.audio.MusicHomeFragment.open(this)
+        if (isFinishing) return
+        if (AppLock.needsUnlock(this)) { audioPending = ACTION_MUSIC; return }
+        app.index.files.ui.audio.AudioActivity.home(this)
+    }
+
+    /**
+     * Página inicial de um módulo (Index Cinema, editor de fotos, editor de vídeo), depois de
+     * desbloquear: ela leva às pastas do Index.
+     */
+    fun openModuleHome(action: String) {
+        if (isFinishing) return
+        if (AppLock.needsUnlock(this)) { audioPending = action; return }
+        when (action) {
+            ACTION_CINEMA -> app.index.files.ui.video.VideoWindow.home(this)
+            ACTION_PHOTO_EDIT -> app.index.files.ui.editor.PhotoEditActivity.home(this)
+            ACTION_VIDEO_EDIT -> app.index.files.ui.video.edit.VideoEditActivity.home(this)
+            ACTION_PHOTO -> app.index.files.ui.viewer.PhotoWindow.home(this)
+            ACTION_DOCS -> app.index.files.ui.doc.DocActivity.home(this)
+            ACTION_AUDIO_EDIT -> app.index.files.ui.audio.edit.AudioEditWindow.home(this)
+        }
     }
 
     private fun setupAudioBar() {
@@ -265,6 +297,14 @@ class MainActivity : AppCompatActivity() {
             // Por cima da lista de pastas ("voltar" leva à lista).
             ACTION_WEB -> push(WebFragment())
             GalleryShortcut.ACTION -> openGallery()
+            ACTION_ACTIVITIES -> {
+                openStartFolder()
+                openDownloadManager()
+            }
+            ACTION_SETTINGS -> {
+                openStartFolder()
+                push(SettingsHomeFragment())
+            }
             else -> openStartFolder()
         }
     }
@@ -365,36 +405,24 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         Preload.removeListener(preloadListener)
         WebService.removeListener(webListener)
+        FabButtons.removeListener(fabChoiceListener)
     }
 
-    // ---- Botões flutuantes: Recentes, Downloads e IndexWeb (EF08) ----
+    // ---- Botões flutuantes (EF08): os escolhidos nas configurações (padrão: IndexWeb) ----
 
-    private lateinit var fabs: View
-    private lateinit var fabWeb: ImageButton
-    private lateinit var fabMusic: View
+    private lateinit var fabs: android.widget.LinearLayout
+    /** Ids dos botões montados agora (remonta quando a escolha muda). */
+    private var fabIds: List<String>? = null
+    private var fabWeb: ImageButton? = null
     private var offlineChip: OfflineChip? = null
     private val webListener: () -> Unit = { updateFabs() }
+    private val fabChoiceListener: () -> Unit = { fabIds = null; updateFabs() }
 
     private fun setupFabs() {
         fabs = findViewById(R.id.fabs)
-        fabWeb = findViewById(R.id.fab_web)
-        findViewById<View>(R.id.fab_recent).setOnClickListener { openRecentShortcut() }
-        fabMusic = findViewById(R.id.fab_music)
         offlineChip = OfflineChip(this).also { it.attach() }
-        fabMusic.setOnClickListener { openMusicHome() }
-        // Segurar: o player (a fila atual), se houver.
-        fabMusic.setOnLongClickListener {
-            if (app.index.files.audio.AudioPlayer.hasQueue) openAudioPlayer() else openMusicHome()
-            true
-        }
-        findViewById<View>(R.id.fab_download).setOnClickListener { openDownloads() }
-        // Chave: tocar liga/desliga; segurar abre as configurações do IndexWeb.
-        fabWeb.setOnClickListener { toggleWeb() }
-        fabWeb.setOnLongClickListener {
-            if (!supportFragmentManager.isStateSaved) push(WebFragment())
-            true
-        }
         WebService.addListener(webListener)
+        FabButtons.addListener(fabChoiceListener)
         supportFragmentManager.registerFragmentLifecycleCallbacks(object : FragmentManager.FragmentLifecycleCallbacks() {
             override fun onFragmentViewCreated(fm: FragmentManager, f: Fragment, v: View, b: Bundle?) = updateFabs()
             override fun onFragmentViewDestroyed(fm: FragmentManager, f: Fragment) = updateFabs()
@@ -402,25 +430,97 @@ class MainActivity : AppCompatActivity() {
         updateFabs()
     }
 
+    /** Monta os botões na ordem escolhida (Index Web maior, os outros 48 dp). */
+    private fun buildFabs(ids: List<String>) {
+        fabs.removeAllViews()
+        fabWeb = null
+        val dp = resources.displayMetrics.density
+        ids.forEachIndexed { i, id ->
+            val k = FabButtons.kind(id) ?: return@forEachIndexed
+            val big = id == FabButtons.WEB
+            val size = ((if (big) 56 else 48) * dp).toInt()
+            val b = ImageButton(this).apply {
+                setImageResource(k.icon)
+                val label = getString(k.label)
+                contentDescription = label
+                tooltipText = label
+                elevation = (if (big) 6 else 4) * dp
+                if (id == FabButtons.MUSIC) {
+                    setBackgroundResource(R.drawable.fab_vibes_bg)
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                } else {
+                    setBackgroundResource(R.drawable.fab_bg)
+                    imageTintList = android.content.res.ColorStateList.valueOf(themeColor(R.attr.idxAccent))
+                }
+            }
+            when (id) {
+                FabButtons.WEB -> {
+                    fabWeb = b
+                    // Chave: tocar liga/desliga; segurar abre as configurações do IndexWeb.
+                    b.setOnClickListener { toggleWeb() }
+                    b.setOnLongClickListener {
+                        if (!supportFragmentManager.isStateSaved) push(WebFragment())
+                        true
+                    }
+                }
+                FabButtons.MUSIC -> {
+                    b.setOnClickListener { openMusicHome() }
+                    // Segurar: o player (a fila atual), se houver.
+                    b.setOnLongClickListener {
+                        if (app.index.files.audio.AudioPlayer.hasQueue) openAudioPlayer() else openMusicHome()
+                        true
+                    }
+                }
+                FabButtons.CINEMA -> b.setOnClickListener { openModuleHome(ACTION_CINEMA) }
+                FabButtons.PHOTO_EDIT -> b.setOnClickListener { openModuleHome(ACTION_PHOTO_EDIT) }
+                FabButtons.VIDEO_EDIT -> b.setOnClickListener { openModuleHome(ACTION_VIDEO_EDIT) }
+                FabButtons.RECENT -> b.setOnClickListener { openRecentShortcut() }
+                FabButtons.DOWNLOADS -> b.setOnClickListener { openDownloads() }
+                FabButtons.DL_MANAGER -> b.setOnClickListener { openDownloadManager() }
+                FabButtons.GALLERY -> b.setOnClickListener {
+                    if (Prefs.get(this).galleryRoot == 0L) Toast.makeText(this, R.string.fab_gallery_unset, Toast.LENGTH_LONG).show() else openGallery()
+                }
+                FabButtons.SEARCH -> b.setOnClickListener { if (!supportFragmentManager.isStateSaved) push(SearchFragment.newInstance()) }
+                FabButtons.HOME -> b.setOnClickListener { goHomeList() }
+                FabButtons.SETTINGS -> b.setOnClickListener { if (!supportFragmentManager.isStateSaved) push(SettingsHomeFragment()) }
+            }
+            fabs.addView(b, android.widget.LinearLayout.LayoutParams(size, size).apply { if (i > 0) marginStart = (12 * dp).toInt() })
+        }
+    }
+
+    /** Volta à lista de pastas (a página inicial do Index). */
+    private fun goHomeList() {
+        val fm = supportFragmentManager
+        if (fm.isStateSaved || fm.findFragmentById(R.id.content) is HomeFragment) return
+        if (fm.backStackEntryCount > 0) fm.popBackStack(fm.getBackStackEntryAt(0).id, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        else fm.beginTransaction().replace(R.id.content, HomeFragment()).commit()
+    }
+
     /** Só na lista de pastas e dentro de uma pasta (fora da seleção, da barra de colar e das protegidas). */
     fun updateFabs() {
         if (!::fabs.isInitialized) return
+        val ids = FabButtons.get(this).filter {
+            (it != FabButtons.MUSIC || Prefs.get(this).internalAudio) && (it != FabButtons.CINEMA || Prefs.get(this).internalPlayer)
+        }
+        if (ids != fabIds) {
+            fabIds = ids
+            buildFabs(ids)
+        }
         val f = supportFragmentManager.findFragmentById(R.id.content)
-        val show = !saving && when (f) {
+        val show = !saving && ids.isNotEmpty() && when (f) {
             is HomeFragment -> f.view != null
             is BrowserFragment -> f.view != null && f.fabsAllowed()
             else -> false
         }
         fabs.visibility = if (show) View.VISIBLE else View.GONE
-        // Página de músicas: só na lista de pastas (a página inicial do Index).
-        fabMusic.visibility = if (f is HomeFragment && Prefs.get(this).internalAudio) View.VISIBLE else View.GONE
+        val web = fabWeb ?: return
         val on = WebService.running
-        fabWeb.setBackgroundResource(if (on) R.drawable.fab_bg_on else R.drawable.fab_bg)
-        fabWeb.setImageResource(if (on) R.drawable.ic_fab_web_on else R.drawable.ic_fab_web_off)
-        fabWeb.imageTintList = android.content.res.ColorStateList.valueOf(themeColor(if (on) R.attr.idxOnAccent else R.attr.idxTextSecondary))
+        web.setBackgroundResource(if (on) R.drawable.fab_bg_on else R.drawable.fab_bg)
+        web.setImageResource(if (on) R.drawable.ic_fab_web_on else R.drawable.ic_fab_web_off)
+        web.imageTintList = android.content.res.ColorStateList.valueOf(themeColor(if (on) R.attr.idxOnAccent else R.attr.idxTextSecondary))
         val desc = getString(if (on) R.string.fab_web_on else R.string.fab_web_off)
-        fabWeb.contentDescription = desc
-        fabWeb.tooltipText = desc
+        web.contentDescription = desc
+        web.tooltipText = desc
     }
 
     private fun themeColor(attr: Int): Int {
@@ -558,6 +658,8 @@ class MainActivity : AppCompatActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && lockView?.visibility != View.VISIBLE) {
+            // Editor de vídeo por cima do player: ele primeiro.
+            app.index.files.ui.video.edit.VideoEditorFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             // Editor de fotos por cima do visualizador: ele primeiro.
             app.index.files.ui.editor.PhotoEditorFragment.find(this)?.let { return it.onKey(event) || super.dispatchKeyEvent(event) }
             // Visualizador aberto: ele tem a vez (setas trocam de foto) e nada vaza para trás.
@@ -632,7 +734,7 @@ class MainActivity : AppCompatActivity() {
         Preload.appShown()
         AppLock.onShown(this)
         // Tempo fora do app esgotado: pastas protegidas voltam a se ocultar.
-        if (Vault.onShown(this)) closeVault()
+        if (Vault.onShown(this) or Vault.consumeUiClose()) closeVault()
         applySecureFlag()
         if (AppLock.needsUnlock(this) && lockView?.visibility != View.VISIBLE) showLock()
         // Volta de outro app: índice incremental de novo (busca e contagens veem arquivos novos).
@@ -690,7 +792,9 @@ class MainActivity : AppCompatActivity() {
     fun closeVault() {
         Vault.lockAll()
         VaultIndex.dropAll()
+        ModuleWindow.closeVaultWindows()
         app.index.files.ui.editor.PhotoEditorFragment.find(this)?.close()
+        app.index.files.ui.video.edit.VideoEditorFragment.find(this)?.close()
         app.index.files.ui.viewer.ViewerFragment.find(this)?.close()
         app.index.files.ui.doc.DocViewerFragment.find(this)?.close()
         app.index.files.ui.video.VideoFragment.find(this)?.close()
@@ -759,6 +863,13 @@ class MainActivity : AppCompatActivity() {
     private fun unlocked() {
         AppLock.markUnlocked(this)
         hideLock()
+        when (val pending = audioPending.also { audioPending = null }) {
+            ACTION_PLAYER -> openAudioPlayer()
+            ACTION_MUSIC -> openMusicHome()
+            ACTION_CINEMA, ACTION_PHOTO_EDIT, ACTION_VIDEO_EDIT, ACTION_PHOTO, ACTION_DOCS, ACTION_AUDIO_EDIT -> openModuleHome(pending)
+            ACTION_ACTIVITIES -> openDownloadManager()
+            ACTION_SETTINGS -> openSettingsHome()
+        }
     }
 
     private fun bindLock(v: View) {
@@ -913,6 +1024,9 @@ class MainActivity : AppCompatActivity() {
         menu.findItem(R.id.action_downloads).isVisible =
             supportFragmentManager.findFragmentById(R.id.content) !is DownloadsFragment
         menu.findItem(R.id.action_music).isVisible = top && Prefs.get(this).internalAudio
+        menu.findItem(R.id.action_cinema).isVisible = top && Prefs.get(this).internalPlayer
+        menu.findItem(R.id.action_photo_edit).isVisible = top
+        menu.findItem(R.id.action_video_edit).isVisible = top
         // Id próprio: o navegador tem o seu "action_search" (com escopo da pasta atual).
         menu.findItem(R.id.action_search_all).isVisible = top
         // Indicador discreto da pré-carga (rodando ou com miniaturas extras na RAM).
@@ -926,6 +1040,9 @@ class MainActivity : AppCompatActivity() {
         R.id.action_web -> { push(WebFragment()); true }
         R.id.action_downloads -> { openDownloadManager(); true }
         R.id.action_music -> { openMusicHome(); true }
+        R.id.action_cinema -> { openModuleHome(ACTION_CINEMA); true }
+        R.id.action_photo_edit -> { openModuleHome(ACTION_PHOTO_EDIT); true }
+        R.id.action_video_edit -> { openModuleHome(ACTION_VIDEO_EDIT); true }
         R.id.action_search_all -> { push(SearchFragment.newInstance()); true }
         R.id.action_protected -> { openVaultList(); true }
         R.id.action_preload_status -> { PreloadUi.showStatus(this); true }
@@ -973,7 +1090,14 @@ class MainActivity : AppCompatActivity() {
         return false
     }
 
-    fun push(f: Fragment) {
+    /** Configurações do Index por cima do que estiver aberto (sem empilhar duas vezes). */
+    private fun openSettingsHome() {
+        if (isFinishing || supportFragmentManager.isStateSaved) return
+        if (supportFragmentManager.findFragmentById(R.id.content) is SettingsHomeFragment) return
+        push(SettingsHomeFragment())
+    }
+
+    override fun push(f: Fragment) {
         supportFragmentManager.beginTransaction()
             .replace(R.id.content, f)
             .addToBackStack(null)
@@ -1302,6 +1426,24 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_WEB = "app.index.files.action.WEB"
         const val ACTION_PLAYER = "app.index.files.action.PLAYER"
         const val ACTION_MUSIC = "app.index.files.action.MUSIC"
+        const val ACTION_CINEMA = "app.index.files.action.CINEMA"
+        const val ACTION_PHOTO_EDIT = "app.index.files.action.PHOTO_EDIT"
+        const val ACTION_VIDEO_EDIT = "app.index.files.action.VIDEO_EDIT"
+        const val ACTION_PHOTO = "app.index.files.action.PHOTO"
+        const val ACTION_DOCS = "app.index.files.action.DOCS"
+        const val ACTION_AUDIO_EDIT = "app.index.files.action.AUDIO_EDIT"
+        /** Gerenciador de atividades (atalho na tela inicial ou ícone próprio na gaveta). */
+        const val ACTION_ACTIVITIES = "app.index.files.action.ACTIVITIES"
+        /** Configurações do gerenciador de arquivos (pedidas por "Outros apps" de outra janela). */
+        const val ACTION_SETTINGS = "app.index.files.action.SETTINGS"
+        /** Ícone próprio do Gerenciador de atividades na gaveta (activity-alias desta tela). */
+        const val ALIAS_ACTIVITIES = "app.index.files.launcher.Activities"
+        private val MODULE_HOMES = setOf(ACTION_CINEMA, ACTION_PHOTO_EDIT, ACTION_VIDEO_EDIT, ACTION_PHOTO, ACTION_DOCS, ACTION_AUDIO_EDIT)
+
+        /** Aberta pelo ícone ou atalho do Gerenciador de atividades. */
+        fun isActivitiesIntent(i: Intent?) = i != null && (i.action == ACTION_ACTIVITIES || i.component?.className == ALIAS_ACTIVITIES)
+        /** Uma janela de módulo pediu para reconectar a conta do Google. */
+        const val ACTION_CONNECT = "app.index.files.action.CONNECT"
         private const val TWO_PANE_DP = 840
         private const val LAN_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
         private const val DL_OPEN = 0

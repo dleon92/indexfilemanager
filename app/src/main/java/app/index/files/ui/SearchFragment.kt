@@ -352,6 +352,22 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
         return if (item.parentPath.isEmpty()) alias else "$alias/${item.parentPath}"
     }
 
+    /** Excluir resultados (cada um na pasta dele); a lista tira só o que saiu de fato. */
+    private fun deleteSelected() {
+        val items = selectedItems()
+        if (items.isEmpty()) return
+        ScatterDelete.confirm(activity as MainActivity, items, vault) { gone ->
+            if (view == null) return@confirm
+            endSelection()
+            if (randomActive) {
+                randomPool = randomPool.filter { ScatterDelete.key(it) !in gone }
+                showRandom(randomShown.filter { ScatterDelete.key(it) !in gone })
+            } else {
+                runSearch()
+            }
+        }
+    }
+
     private fun runSearch() {
         endSelection()
         if (view == null) return
@@ -447,12 +463,15 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
             val photos = adapter.items.filter { it.inViewer }
             val start = photos.indexOfFirst { it.id == item.id && it.rootId == item.rootId }
             if (start >= 0) {
-                app.index.files.ui.viewer.ViewerFragment.open(requireActivity(), photos, start, ::sourceFor) onClose@{ last ->
-                    if (view == null) return@onClose
-                    val p = adapter.items.indexOfFirst { it === last }
-                    if (p >= 0 && (p < lm.findFirstCompletelyVisibleItemPosition() || p > lm.findLastCompletelyVisibleItemPosition())) {
-                        lm.scrollToPositionWithOffset(p, 0)
+                app.index.files.ui.ModuleWindow.start(requireActivity(), app.index.files.ui.viewer.PhotoWindow::class.java, vault != null) { a ->
+                    app.index.files.ui.viewer.ViewerFragment.open(a, photos, start, ::sourceFor) onClose@{ last ->
+                        if (view == null) return@onClose
+                        val p = adapter.items.indexOfFirst { it === last }
+                        if (p >= 0 && (p < lm.findFirstCompletelyVisibleItemPosition() || p > lm.findLastCompletelyVisibleItemPosition())) {
+                            lm.scrollToPositionWithOffset(p, 0)
+                        }
                     }
+                    true
                 }
                 return
             }
@@ -466,13 +485,23 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
                 audios.map { app.index.files.data.music.QueueEntry(app.index.files.data.music.Track.of(it.rootId, it)) },
                 start,
             )
-            app.index.files.ui.audio.AudioFragment.open(requireActivity())
+            app.index.files.ui.audio.AudioActivity.player(requireActivity())
             return
         }
-        if (item.inPlayer && prefs.internalPlayer &&
-            app.index.files.ui.video.VideoFragment.open(requireActivity(), item, sourceFor(item), emptyList(), item.parentId.ifEmpty { null })
-        ) return
-        if (prefs.internalDocs && app.index.files.ui.doc.DocViewerFragment.open(requireActivity(), item, sourceFor(item))) return
+        if (item.inPlayer && prefs.internalPlayer && app.index.files.ui.video.VideoFragment.canPlay(item, sourceFor(item))) {
+            val src = sourceFor(item)
+            app.index.files.ui.ModuleWindow.start(requireActivity(), app.index.files.ui.video.VideoWindow::class.java, vault != null) { a ->
+                app.index.files.ui.video.VideoFragment.open(a, item, src, emptyList(), item.parentId.ifEmpty { null })
+            }
+            return
+        }
+        if (prefs.internalDocs && app.index.files.ui.doc.DocViewerFragment.canOpen(item)) {
+            val src = sourceFor(item)
+            app.index.files.ui.ModuleWindow.start(requireActivity(), app.index.files.ui.doc.DocActivity::class.java, vault != null) { a ->
+                app.index.files.ui.doc.DocViewerFragment.open(a, item, src)
+            }
+            return
+        }
         FileOpener.open(this, sourceFor(item), item)
     }
 
@@ -529,19 +558,15 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
                 val sel = selectedItems()
                 menu.findItem(R.id.sel_share)?.isVisible = sel.isNotEmpty() && sel.none { it.isDir }
                 menu.findItem(R.id.sel_goto)?.isVisible = one != null
+                menu.findItem(R.id.sel_delete)?.isVisible = sel.isNotEmpty()
                 return
             }
             menu.findItem(R.id.action_search).isVisible = false
             menu.findItem(R.id.sort_reset).isVisible = false
-            for (id in intArrayOf(R.id.action_add_menu, R.id.action_select)) {
+            // Na pesquisa o ⋮ fica com Sortear e Carregar miniaturas.
+            for (id in intArrayOf(R.id.action_add_menu, R.id.action_more, R.id.action_duplicates)) {
                 menu.findItem(id)?.isVisible = false
             }
-            RandomUi.bindButton(menu.findItem(R.id.action_random), { startRandom() }) {
-                RandomUi.panel(requireContext(), subfolders = false, positive = R.string.random_draw) { startRandom() }
-            }
-            val grid = adapter.grid
-            menu.findItem(R.id.action_bigger).isVisible = true // da lista, volta à grade
-            menu.findItem(R.id.action_smaller).isVisible = grid
             menu.findItem(
                 when (spec.by) {
                     SortSpec.SIZE -> R.id.sort_size
@@ -574,6 +599,7 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
                         goToFolder(it, inside = false)
                     }
                     R.id.sel_all -> selectAll()
+                    R.id.sel_delete -> deleteSelected()
                     else -> return false
                 }
                 return true
@@ -585,8 +611,10 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
                 R.id.sort_date -> spec = spec.copy(by = SortSpec.DATE)
                 R.id.sort_desc -> spec = spec.copy(asc = !spec.asc)
                 R.id.sort_dirs_first -> spec = spec.copy(dirsFirst = !spec.dirsFirst)
-                R.id.action_bigger -> zoom.step(+1)
-                R.id.action_smaller -> zoom.step(-1)
+                R.id.action_random -> {
+                    RandomUi.panel(requireContext(), subfolders = false, positive = R.string.random_draw) { startRandom() }
+                    return true
+                }
                 R.id.action_preload -> startPreload()
                 else -> return false
             }

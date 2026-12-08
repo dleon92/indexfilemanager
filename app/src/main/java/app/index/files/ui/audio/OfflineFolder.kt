@@ -7,6 +7,7 @@ import app.index.files.R
 import app.index.files.data.Roots
 import app.index.files.data.drive.DriveOffline
 import app.index.files.data.music.MusicFolder
+import app.index.files.ui.OfflineDest
 
 /** "Manter offline" nas pastas de leitura do Index Music que estão no Drive. */
 object OfflineFolder {
@@ -38,10 +39,19 @@ object OfflineFolder {
                 done()
             }
             COVERED -> Toast.makeText(app, R.string.offline_part_of_pin, Toast.LENGTH_LONG).show()
-            ONLINE -> Bg.run({
+            ONLINE -> {
+                val act = ctx as? androidx.fragment.app.FragmentActivity
+                if (act == null) pinNow(app, f, DriveOffline.MODE_PRIVATE, "", false, done)
+                else OfflineDest.choose(act, null) { mode, dest, upload -> pinNow(app, f, mode, dest, upload, done) }
+            }
+        }
+    }
+
+    private fun pinNow(app: Context, f: MusicFolder, mode: Int, dest: String, upload: Boolean, done: () -> Unit) {
+            Bg.run({
                 // Caminho salvo = "Raiz/sub/pasta"; o da marcação é dentro da raiz ("" = a raiz).
                 val rel = f.path.substringAfter('/', "")
-                if (rel.isEmpty()) DriveOffline.pinRoot(app, f.rootId, f.folderId, f.name) else DriveOffline.pinFolder(app, f.rootId, f.folderId, f.name, rel)
+                if (rel.isEmpty()) DriveOffline.pinRoot(app, f.rootId, f.folderId, f.name, mode, dest, upload) else DriveOffline.pinFolder(app, f.rootId, f.folderId, f.name, rel, mode, dest, upload)
             }) {
                 val net = DriveOffline.network(app)
                 Toast.makeText(
@@ -56,6 +66,5 @@ object OfflineFolder {
                 if (net == DriveOffline.RESULT_OK) DriveOffline.sync(app)
                 done()
             }
-        }
     }
 }

@@ -7,4 +7,6 @@
     <files-path name="offline" path="drive_offline/" />
     <!-- Pastas lidas pelo caminho (Download com "Acesso a todos os arquivos"). -->
     <external-path name="ext" path="." />
+    <!-- Pasta interna (bloqueada e fixa) da câmera secreta: abrir e compartilhar o que está nela. -->
+    <files-path name="secretfolder" path="secret_camera/" />
 </paths>

@@ -1,12 +1,10 @@
 package app.index.files.ui
 
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import app.index.files.Bg
 import app.index.files.R
 import app.index.files.data.Protection
 import app.index.files.data.Root
-import app.index.files.security.AppLock
 import app.index.files.security.PasswordRec
 import app.index.files.security.Vault
 import app.index.files.security.VaultEntry
@@ -51,69 +49,33 @@ class VaultUi(private val main: MainActivity) {
         )
     }
 
-    /** Abre uma pasta da lista, pedindo o método dela (se diferente do que abriu a lista). */
+    /**
+     * Abre uma pasta da lista. Uma autenticação só: quem abriu a lista (digital, bloqueio do
+     * celular ou senha do app) abre todas as pastas até rebloquear. Pastas antigas com método
+     * próprio (senha própria da v0.8 até a v0.32) seguem a mesma regra.
+     */
     fun openFolder(e: VaultEntry, onOk: () -> Unit) {
-        val done = {
-            Vault.unlock(e.id)
-            main.applySecureFlag()
-            onOk()
-        }
-        if (Vault.isOpen(e.id)) {
-            onOk()
+        if (!Vault.gateIsOpen()) {
+            openGate { openFolder(e, onOk) }
             return
         }
-        val gate = Vault.gateMethod(main)
-        when (e.method) {
-            // "Senha do app": já confirmada para abrir a lista.
-            Vault.METHOD_APP -> done()
-            Vault.METHOD_DEVICE -> when {
-                !AppLock.deviceSecure(main) -> ownPassword(main.getString(R.string.lock_device_removed)) { rec ->
-                    Bg.run({ Vault.setPassword(app, e.id, rec) }) { done() }
-                }
-                gate == Vault.METHOD_DEVICE -> done()
-                else -> auth.device { ok -> if (ok) done() }
-            }
-            else -> e.password?.let { auth.unlockWith(it, done) } ?: done()
-        }
+        Vault.unlock(e.id)
+        main.applySecureFlag()
+        onOk()
     }
 
-    /** Confirma a identidade para mexer na proteção (remover, trocar senha). */
+    /** Confirma a identidade para mexer no bloqueio (desbloquear): vale a mesma sessão da lista. */
     fun confirmFolder(e: VaultEntry, onOk: () -> Unit) {
-        when (e.method) {
-            Vault.METHOD_APP -> openGate(onOk)
-            Vault.METHOD_DEVICE -> if (AppLock.deviceSecure(main)) auth.device { ok -> if (ok) onOk() } else openFolder(e, onOk)
-            else -> e.password?.let { auth.unlockWith(it, onOk) } ?: onOk()
-        }
-    }
-
-    private fun ownPassword(note: String?, onDone: (PasswordRec) -> Unit) {
-        var rec: PasswordRec? = null
-        auth.setupPassword(
-            note = note,
-            onDone = { rec?.let(onDone) },
-            save = { pw, k -> rec = PasswordRec.create(pw, k) },
-            setBiometric = { rec?.biometric = it },
-        )
-    }
-
-    /** Troca a senha própria de uma pasta. */
-    fun changePassword(e: VaultEntry, onDone: () -> Unit) {
-        ownPassword(null) { rec -> Bg.run({ Vault.setPassword(app, e.id, rec) }) { onDone() } }
+        if (Vault.gateIsOpen()) onOk() else openGate(onOk)
     }
 
     /**
-     * Proteger uma pasta (raiz: [ids] com um elemento): explica, escolhe o método e some com
-     * ela do Index. Garante antes um jeito de abrir a lista.
+     * Bloquear uma pasta (raiz: [ids] com um elemento) num toque: some do Index na hora e passa a
+     * abrir com a autenticação da lista. Sem bloqueio no celular nem no app, a primeira vez pede
+     * para criar a senha da lista.
      */
     fun protect(r: Root, ids: List<String>, names: List<String>, onDone: () -> Unit) {
-        AlertDialog.Builder(main)
-            .setTitle(R.string.vault_protect_title)
-            .setMessage(R.string.vault_protect_msg)
-            .setPositiveButton(R.string.vault_protect_continue) { _, _ ->
-                ensureGate { chooseMethod { method, rec -> doProtect(r, ids, names, method, rec, onDone) } }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        ensureGate { doProtect(r, ids, names, Vault.METHOD_APP, null, onDone) }
     }
 
     private fun ensureGate(then: () -> Unit) {
@@ -123,33 +85,6 @@ class VaultUi(private val main: MainActivity) {
         }
         Bg.run({ Vault.gatePassword(app) }) { r ->
             if (r.getOrNull() != null) then() else createGatePassword(main.getString(R.string.vault_gate_first), then)
-        }
-    }
-
-    private fun chooseMethod(onChosen: (Int, PasswordRec?) -> Unit) {
-        val appOn = AppLock.enabled(main)
-        val deviceOn = AppLock.deviceSecure(main)
-        val labels = arrayOf(
-            main.getString(if (appOn) R.string.vault_method_app else R.string.vault_method_app_off),
-            main.getString(if (deviceOn) R.string.vault_method_device else R.string.vault_method_device_off),
-            main.getString(R.string.vault_method_own),
-        )
-        val d = AlertDialog.Builder(main)
-            .setTitle(R.string.vault_method_title)
-            .setItems(labels) { _, which ->
-                when (which) {
-                    0 -> if (appOn) onChosen(Vault.METHOD_APP, null)
-                    1 -> if (deviceOn) onChosen(Vault.METHOD_DEVICE, null)
-                    else -> ownPassword(null) { onChosen(Vault.METHOD_OWN, it) }
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-        d.show()
-        // Opções indisponíveis aparecem esmaecidas (com o motivo no texto).
-        d.listView?.post {
-            if (!appOn) d.listView.getChildAt(0)?.apply { isEnabled = false; alpha = 0.4f }
-            if (!deviceOn) d.listView.getChildAt(1)?.apply { isEnabled = false; alpha = 0.4f }
         }
     }
 

@@ -34,12 +34,12 @@ object DriveChanges {
      * A pasta precisa ser listada na rede? false = a cópia salva está em dia. Sem rede devolve
      * true (quem chama tenta listar e cai no aviso de "sem conexão" com a cópia na tela).
      */
-    fun needsList(ctx: Context, rootId: Long, folderId: String): Boolean {
+    fun needsList(ctx: Context, rootId: Long, folderId: String, trustRecent: Boolean = true): Boolean {
         val cache = ListingCache(ctx)
         val at = cache.listedAt(rootId, folderId)
         if (at <= 0) return true
         val now = System.currentTimeMillis()
-        if (now - at < FRESH_MS) return false
+        if (trustRecent && now - at < FRESH_MS) return false
         if (now - at > MAX_TRUST_MS) return true
         val since = try {
             sync(ctx)

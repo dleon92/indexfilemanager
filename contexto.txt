@@ -441,3 +441,20 @@ Pendências (guardadas em 18/11/2026 para fazer depois):
   mudar o projeto para "Em produção" sem verificação.
 - Git: feito em 19/11/2026 (github.com/dleon92/indexfilemanager, público); snapshots em dist/ seguem.
 - Recentes do Drive: feita na v0.15.0.
+- Lixeira local (milestone futura, pedida em 08/12/2026): excluir no aparelho manda para uma
+  lixeira própria do Index em vez de apagar de vez (hoje só o Drive tem lixeira). Restaurar ao
+  lugar de origem, esvaziar, apagar sozinho depois de um prazo (ex.: 30 dias) e ver o espaço usado.
+  Vale para todas as exclusões (pasta, pesquisa, sorteio, duplicados, IndexWeb). Chave em
+  Configurações para desativar (exclusão definitiva, como hoje). Pastas bloqueadas: lixeira
+  própria, oculta como elas. Não fazer agora.
+- Câmera secreta, modo Pacote (milestone futura, pedida em 08/12/2026): um clique gera várias
+  versões da mesma foto, com o mesmo nome e sufixo (ex.: 20261208_020220_default, _hdr, _night),
+  para o usuário processar depois. Terceiro modo ao lado de Foto e Vídeo (Foto continua rápido,
+  com rajada). Itens escolhidos em Configurações → Segurança → Câmera secreta, os indisponíveis no
+  aparelho desligados: normal; HDR e noturno do fabricante (CameraX Extensions; Samsung a partir do
+  S22, S23 deve ter ao menos noturno, S7+ provavelmente nada); RAW (DNG, ~20–25 MB); bracketing de
+  exposição −2/0/+2 EV; pilha de 5–10 quadros; bracketing de foco; Ultra HDR (Android 14+). Selo
+  na tela com o que o próximo clique gera. Custo: 3–5 s por clique com noturno, >30 MB com RAW e
+  bracketing; nova dependência camera-extensions (justificar no README). Talvez depois juntar no
+  Index Photo (HDR do bracketing, empilhamento). O usuário vai testar a câmera atual antes de
+  decidir. Não fazer agora.

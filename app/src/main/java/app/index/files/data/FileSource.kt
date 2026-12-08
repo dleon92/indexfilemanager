@@ -117,6 +117,9 @@ class FileItem(
     /** Drive: link de miniatura vindo da listagem (expira; não vai para o banco). */
     var thumbUrl: String? = null
 
+    /** Drive: código do conteúdo (MD5) vindo da listagem; muda se o conteúdo muda. Não vai para o banco. */
+    var md5: String? = null
+
     val kind: Int = when {
         isDir -> KIND_DIR
         mime.startsWith("image/") -> KIND_IMAGE
