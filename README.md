@@ -1,5 +1,7 @@
 # Index File Manager
 
+> **Computador novo ou clone novo?** Comece por [Retomar o projeto em outro computador](#-retomar-o-projeto-em-outro-computador).
+
 Gerenciador de arquivos Android ultraleve, focado em fotos e vídeos (pastas locais e Google Drive).
 
 > Estado: **todas as fases concluídas** — fase 13 (Polimento e entrega) aprovada em 11/11/2026
@@ -14,9 +16,61 @@ local e Drive); bloqueio do app e pastas protegidas cifradas; seleção aleatór
 miniaturas; leitor de documentos (PDF, Office, LibreOffice, texto); 20 temas; tablet com dois
 painéis, teclado e mouse.
 
+## 🔁 Retomar o projeto em outro computador
+
+> **Instruções para o Claude.** Se você está lendo isto num clone novo (por exemplo, não existe a pasta
+> `signing/` ou o arquivo `local.properties`), **não compile nem instale nada ainda**. Primeiro confira
+> o que falta e oriente o usuário, em português, um passo de cada vez. Se tudo já estiver no lugar,
+> diga isso numa linha e siga com o que ele pediu.
+
+**1. Conferir (só leitura):** `signing/index.keystore` e `signing/keystore.properties`; `local.properties`;
+JDK 17 (`java -version`); Android SDK; `adb`; se já há memória do Claude para este projeto.
+
+**2. Pedir ao usuário a pasta de backup.** Ele a guardou no Google Drive dele; peça o caminho (ou os arquivos).
+Não procure no computador ou no Drive sem ele indicar. O que esperar nela:
+
+| Item | Para quê | Se faltar |
+|---|---|---|
+| `signing/` (`index.keystore`, `keystore.properties`, `LEIA-ME.txt`) | Assinar o app | **Pare e avise** (ver abaixo) |
+| `app-release.apk` (o nome pode ter a data) | Último APK, para instalar ou comparar a assinatura | Compile um novo |
+| Pasta `memory/` do Claude (talvez não exista) | Preferências, pendências e dados dos aparelhos | Siga com este README e o `contexto.txt`; pergunte só o necessário |
+
+**3. Restaurar a chave.** Copie `signing/` para a raiz do projeto e confira que o git a ignora
+(`git check-ignore signing`). O SHA-1 tem que ser
+`B5:19:2C:C8:90:87:4C:06:28:72:FE:D9:F3:1A:A7:C7:D4:67:60:58`
+(`keytool -list -v -keystore signing/index.keystore`; as senhas estão em `keystore.properties`).
+
+> **Sem a chave certa, não instale por cima.** O build sem `signing/` não dá erro: ele assina com a chave
+> de debug do computador novo. Esse APK não atualiza o Index instalado, e o Drive não conecta.
+> **Nunca desinstale o app para contornar isso**: apaga as configurações e o registro das pastas
+> bloqueadas. Explique ao usuário e espere a decisão dele.
+
+**4. Preparar o ambiente** (pergunte antes de instalar programas): JDK 17; Android SDK com
+`platforms;android-37.0`, `build-tools;37.0.0` e `platform-tools`; e `local.properties` na raiz com
+`sdk.dir=<caminho do SDK>` (no Windows, `sdk.dir=C\:\\Android`).
+
+**5. Compilar e conferir.** Windows: `gradlew.bat assembleRelease`; Linux/macOS: `sh gradlew assembleRelease`.
+Confira a assinatura com `apksigner verify --print-certs` (o SHA-1 acima) antes de instalar.
+
+**6. Reconectar os aparelhos.** O computador novo precisa ser autorizado de novo: cabo USB (aceitar o aviso no
+aparelho) ou Depuração sem fio → "Parear com código". Instale com `adb install -r`, que mantém os dados.
+
+**7. Restaurar a memória**, se houver: leia os arquivos da pasta `memory/` e grave-os na memória deste projeto.
+Endereços IP e portas antigos provavelmente mudaram.
+
+**8. Terminar** com um resumo curto: o que está pronto, o que falta e as pendências (em
+"Próximas etapas" e no `contexto.txt`). Não comece nenhuma pendência sem o usuário pedir.
+
+**Regras de trabalho deste projeto:**
+- Responder em português. O repositório é **público**: nada de chaves, senhas, IPs, dados pessoais ou nomes de arquivos do usuário.
+- `signing/` e `dist/` nunca vão para o git, e a chave nunca é compartilhada.
+- Perguntar antes de instalar em aparelho, de desinstalar e de adicionar permissão ao app. Nunca digitar PIN ou senha.
+- Commit, push e versão nova só quando o usuário pedir. Dependência nova precisa de justificativa neste README.
+- Dizer com clareza o que foi testado em aparelho e o que só compilou.
+
 ## Compilar
 
-Requisitos: JDK 17, Android SDK com `platforms;android-37` e `build-tools;37.0.0`
+Requisitos: JDK 17, Android SDK com `platforms;android-37.0` e `build-tools;37.0.0`
 (`local.properties` com `sdk.dir=...`).
 
 ```

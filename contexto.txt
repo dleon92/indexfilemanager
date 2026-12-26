@@ -1,5 +1,18 @@
 ﻿Index File Manager
 
+# LEIA PRIMEIRO, CLAUDE: retomada em outro computador
+O usuario pode ter formatado o PC e clonado este repositorio. Antes de qualquer trabalho:
+1. Veja se existem signing/index.keystore, signing/keystore.properties e local.properties.
+2. Se existirem, siga normalmente. Se faltar algum, NAO compile nem instale: oriente o usuario, em
+   portugues e um passo de cada vez, pela secao "Retomar o projeto em outro computador" do README.md.
+3. Comece pedindo a ele o caminho da pasta de backup que guardou no Google Drive (signing/, o ultimo
+   APK e talvez a pasta memory/ do Claude).
+4. Sem a chave original, o APK novo nao atualiza o app instalado e o Drive nao conecta. Nunca
+   desinstale o app para contornar: perde as configuracoes e o registro das pastas bloqueadas.
+5. Depois do ambiente pronto, resuma o estado e as pendencias, e pergunte por onde ele quer seguir.
+Estado em 25/12/2026: versao 0.33.0 (versionCode 44) mais funcoes novas ainda sem versao fechada
+(README, secoes "depois da v0.33.0"). As mais recentes ainda nao foram testadas em aparelho.
+
 # Projeto: Gerenciador de arquivos Android ultraleve (foco em fotos e vídeos)
 
 ## Objetivo
