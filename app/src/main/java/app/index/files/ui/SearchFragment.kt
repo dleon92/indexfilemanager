@@ -368,6 +368,23 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
         }
     }
 
+    /** Copiar/mover para outra pasta (itens de pastas diferentes). Movidos saem do sorteio; a pesquisa é refeita. */
+    private fun transferSelected(move: Boolean) {
+        val items = selectedItems()
+        if (items.isEmpty()) return
+        ScatterTransfer.start(activity as MainActivity, items, move, vault) { gone ->
+            if (view == null) return@start
+            endSelection()
+            if (!move) return@start
+            if (randomActive) {
+                randomPool = randomPool.filter { ScatterDelete.key(it) !in gone }
+                showRandom(randomShown.filter { ScatterDelete.key(it) !in gone })
+            } else {
+                runSearch()
+            }
+        }
+    }
+
     private fun runSearch() {
         endSelection()
         if (view == null) return
@@ -559,6 +576,8 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
                 menu.findItem(R.id.sel_share)?.isVisible = sel.isNotEmpty() && sel.none { it.isDir }
                 menu.findItem(R.id.sel_goto)?.isVisible = one != null
                 menu.findItem(R.id.sel_delete)?.isVisible = sel.isNotEmpty()
+                menu.findItem(R.id.sel_copy)?.isVisible = sel.isNotEmpty()
+                menu.findItem(R.id.sel_move)?.isVisible = sel.isNotEmpty()
                 return
             }
             menu.findItem(R.id.action_search).isVisible = false
@@ -600,6 +619,8 @@ class SearchFragment : Fragment(R.layout.fragment_search), MainActivity.KeyTarge
                     }
                     R.id.sel_all -> selectAll()
                     R.id.sel_delete -> deleteSelected()
+                    R.id.sel_copy -> transferSelected(move = false)
+                    R.id.sel_move -> transferSelected(move = true)
                     else -> return false
                 }
                 return true

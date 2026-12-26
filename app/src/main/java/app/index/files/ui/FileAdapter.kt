@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
+import app.index.files.Bg
 import app.index.files.R
 import app.index.files.data.FileItem
 import app.index.files.data.FileSource
@@ -30,6 +31,18 @@ class FileAdapter(
     var pathLabel: ((FileItem) -> String)? = null
 
     var onLongClick: ((FileItem, View) -> Unit)? = null
+
+    /** Itens diretos de uma pasta e o tamanho somado do que há dentro dela (-1 = desconhecido). */
+    class DirStats(val items: Int, val bytes: Long)
+
+    /**
+     * Modo Detalhes: calcula itens e tamanho de uma pasta (chamado fora da main thread, uma pasta por
+     * vez, só para as que aparecem). Null = só a data.
+     */
+    var dirStats: ((FileItem) -> DirStats?)? = null
+    private val stats = HashMap<String, DirStats>()
+    private val statsPending = HashSet<String>()
+    private var statsGen = 0
 
     /** Modo de seleção (navegador): itens marcados aparecem com o véu de destaque. */
     var isSelected: ((FileItem) -> Boolean)? = null
@@ -93,12 +106,14 @@ class FileAdapter(
     @SuppressLint("NotifyDataSetChanged")
     fun replace(list: List<FileItem>) {
         items = list
+        clearStats()
         notifyDataSetChanged()
     }
 
     /** Atualização da mesma pasta: aplica o diff calculado em segundo plano. */
     fun apply(list: List<FileItem>, diff: DiffUtil.DiffResult) {
         items = list
+        clearStats()
         diff.dispatchUpdatesTo(this)
     }
 
@@ -144,6 +159,10 @@ class FileAdapter(
             if (payloads.any { it === PAYLOAD_OFFLINE }) markOffline(h, items[position])
             return
         }
+        if (payloads.isNotEmpty() && payloads.all { it === PAYLOAD_META }) {
+            bindMeta(h, items[position])
+            return
+        }
         onBindViewHolder(h, position)
     }
 
@@ -158,17 +177,60 @@ class FileAdapter(
         h.icon.badge = it.kind == FileItem.KIND_VIDEO
         h.name.text = it.name
         markOffline(h, it)
+        bindMeta(h, it)
+    }
+
+    private fun bindMeta(h: VH, it: FileItem) {
         val meta = h.meta ?: return
         val path = pathLabel
         meta.text = when {
             path != null && it.isDir -> path(it)
             path != null -> path(it) + " · " + Formatter.formatShortFileSize(appCtx, it.size)
-            it.isDir -> folderLabel
+            it.isDir -> folderLine(it)
             else -> {
                 date.time = it.modified
                 Formatter.formatShortFileSize(appCtx, it.size) + " · " + dateFmt.format(date)
             }
         }
+    }
+
+    /** Pasta: "12 itens · 3,4 GB · data" (itens e tamanho do que o Index já conhece dela). */
+    private fun folderLine(it: FileItem): String {
+        val st = stats[it.id]
+        if (st == null) requestStats(it)
+        val parts = ArrayList<String>(3)
+        if (st != null && st.items >= 0) {
+            parts.add(appCtx.resources.getQuantityString(R.plurals.folder_items, st.items, st.items))
+            if (st.bytes >= 0) parts.add(Formatter.formatShortFileSize(appCtx, st.bytes))
+        }
+        if (it.modified > 0) {
+            date.time = it.modified
+            parts.add(dateFmt.format(date))
+        }
+        return if (parts.isEmpty()) folderLabel else parts.joinToString(" · ")
+    }
+
+    private fun requestStats(item: FileItem) {
+        val calc = dirStats ?: return
+        if (!statsPending.add(item.id)) return
+        val g = statsGen
+        statsExec.execute {
+            val r = try { calc(item) } catch (e: Exception) { null }
+            Bg.main.post {
+                if (g != statsGen) return@post
+                statsPending.remove(item.id)
+                stats[item.id] = r ?: DirStats(-1, -1)
+                val pos = items.indexOfFirst { x -> x.id == item.id }
+                if (pos >= 0) notifyItemChanged(pos, PAYLOAD_META)
+            }
+        }
+    }
+
+    /** Esquece itens e tamanhos calculados (outra pasta, ou o conteúdo mudou). */
+    fun clearStats() {
+        statsGen++
+        stats.clear()
+        statsPending.clear()
     }
 
     /** Item saiu da tela: cancela o pedido de thumb pendente. */
@@ -188,6 +250,11 @@ class FileAdapter(
         const val TYPE_GRID = 1
         private val PAYLOAD_SELECTION = Any()
         private val PAYLOAD_OFFLINE = Any()
+        private val PAYLOAD_META = Any()
+        /** Uma pasta por vez, em prioridade baixa (a listagem e as miniaturas vêm antes). */
+        private val statsExec = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "dir-stats").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }
+        }
 
         fun iconFor(kind: Int) = when (kind) {
             FileItem.KIND_DIR -> R.drawable.ic_folder

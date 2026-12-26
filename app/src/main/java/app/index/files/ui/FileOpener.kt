@@ -35,6 +35,11 @@ object FileOpener {
     }
 
     fun open(f: Fragment, src: FileSource, item: FileItem, chooser: Boolean = false) {
+        // APK: instalador do próprio Index ("Abrir com..." continua oferecendo os outros apps).
+        if (!chooser && ApkInstaller.isApk(item)) {
+            ApkInstaller.start(f.requireActivity(), src, item)
+            return
+        }
         val app = f.requireContext().applicationContext
         if (src.needsDownload(item)) {
             Toast.makeText(app, app.getString(R.string.drive_downloading, item.name), Toast.LENGTH_SHORT).show()

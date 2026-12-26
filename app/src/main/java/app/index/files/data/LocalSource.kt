@@ -86,6 +86,9 @@ class LocalSource(private val cr: ContentResolver, private val tree: Uri) : File
         }
     }
 
+    /** Dados atuais de um documento pelo id. */
+    fun item(id: String): FileItem = stat(doc(id))
+
     override fun createFolder(parent: String, name: String): FileItem {
         val uri = DocumentsContract.createDocument(cr, doc(parent), Document.MIME_TYPE_DIR, name)
             ?: throw IOException("não foi possível criar a pasta")

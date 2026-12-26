@@ -86,8 +86,8 @@ class StreamService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_stream)
-            .setContentTitle(getString(R.string.stream_notif_title))
-            .setContentText(getString(R.string.stream_notif_text))
+            .setContentTitle(getString(if (mode == MODE_CAST) R.string.cast_notif_title else R.string.stream_notif_title))
+            .setContentText(getString(if (mode == MODE_CAST) R.string.cast_notif_text else R.string.stream_notif_text))
             .setOngoing(true)
             .setSilent(true)
             .addAction(0, getString(R.string.stream_stop), stop)
@@ -108,6 +108,11 @@ class StreamService : Service() {
         @Volatile private var lastActivity = 0L
         @Volatile private var lastChange = 0L
         @Volatile private var openCount = 0
+        /** Streaming do Drive para outro app. */
+        const val MODE_DRIVE = 0
+        /** Projeção na TV (servidor local da projeção). */
+        const val MODE_CAST = 1
+        @Volatile private var mode = MODE_DRIVE
 
         /** Chamado a cada leitura do stream. */
         fun touch() {
@@ -128,7 +133,9 @@ class StreamService : Service() {
         }
 
         /** Chamar com o app visível (no toque do arquivo). */
-        fun start(ctx: Context) {
+        fun start(ctx: Context, mode: Int = MODE_DRIVE) {
+            // A projeção manda no texto enquanto estiver ligada.
+            if (mode == MODE_CAST || openCount == 0) this.mode = mode
             touch()
             lastChange = SystemClock.elapsedRealtime()
             try {

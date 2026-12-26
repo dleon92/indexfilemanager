@@ -9,8 +9,8 @@ import android.provider.OpenableColumns
 import java.io.InputStream
 
 /**
- * Um único arquivo recebido de outro app ("Abrir com" → Index). Só leitura: o Index não guarda,
- * não lista e não edita nada dele; o acesso dura enquanto o outro app mantiver a permissão.
+ * Um único arquivo recebido de outro app ("Abrir com" → Index). O Index não guarda nem lista
+ * nada dele; só o editor de texto grava por cima, se o outro app permitir escrita; o acesso dura enquanto o outro app mantiver a permissão.
  */
 class UriSource(ctx: Context, private val uri: Uri) : FileSource {
     private val cr = ctx.applicationContext.contentResolver
@@ -54,4 +54,11 @@ class UriSource(ctx: Context, private val uri: Uri) : FileSource {
         parent: String, name: String, mime: String, size: Long, input: InputStream,
         cancelled: () -> Boolean, onBytes: (Long) -> Unit,
     ) = readOnly()
+
+    /** Editor de texto: grava por cima só se o outro app deu permissão de escrita. */
+    override fun overwrite(parent: String?, item: FileItem, mime: String, file: java.io.File): FileItem {
+        val os = runCatching { cr.openOutputStream(uri, "wt") }.getOrNull() ?: readOnly()
+        os.use { o -> file.inputStream().use { it.copyTo(o) } }
+        return FileItem(item.id, item.name, item.mime, file.length(), System.currentTimeMillis(), false)
+    }
 }

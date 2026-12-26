@@ -30,6 +30,9 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Fase 10: "pré-carga do Drive só via Wi-Fi" (só lê o tipo de conexão). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Instalar APKs abertos no Index (PackageInstaller). Não é concedida sozinha: o usuário libera
+         "Instalar apps desconhecidos" para o Index nas configurações do Android, quando instala o primeiro. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- "Adicionar pasta local" (Android 11+): seletor próprio pelo caminho, que aceita também as
          pastas que o seletor do sistema (SAF) recusa (Download inteira, raiz do armazenamento).
          Pedida só ao adicionar uma pasta; ativada pelo usuário nas configurações do Android.
@@ -199,6 +202,20 @@
         <!-- Janela do Index Music (tarefa e ícone próprios): página de músicas e player, abertos
              pelo Index, pela notificação e por outros apps ("Abrir com" → Index Music). -->
         <!-- Seletor de pastas do Index (pasta pública do offline do Drive, sem o seletor do sistema). -->
+        <!-- Outro app pede um arquivo: o Index aparece entre as opções e abre com a tela dele. -->
+        <activity
+            android:name=".ui.PickFileActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".ui.FolderPickActivity"
             android:exported="false" />
@@ -473,12 +490,41 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Projetar na TV: opções do Google Cast (receptor padrão, sem notificação do SDK). -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="app.index.files.ui.video.cast.CastOptionsProvider" />
+
+        <!-- Resposta do instalador de APKs (confirmação do usuário e resultado). -->
+        <receiver
+            android:name=".ui.ApkInstaller$Result"
+            android:exported="false" />
+
         <!-- Streaming do Drive (descritor com acesso aleatório; nada é salvo no aparelho). -->
         <provider
             android:name=".data.drive.DriveStreamProvider"
             android:authorities="${applicationId}.stream"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <!-- O Index como local no seletor de arquivos do Android (só o sistema fala direto com ele;
+             os outros apps recebem acesso ao que a pessoa escolher). -->
+        <provider
+            android:name=".data.IndexDocs"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
+        <!-- Player de vídeo continuando com o app minimizado ou a tela desligada. -->
+        <service
+            android:name=".ui.video.VideoBgService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <service
             android:name=".data.drive.StreamService"

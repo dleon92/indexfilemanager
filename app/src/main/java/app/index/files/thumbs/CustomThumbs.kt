@@ -7,6 +7,10 @@ import android.os.Handler
 import android.os.Looper
 import app.index.files.data.FileItem
 import app.index.files.data.FileSource
+import app.index.files.data.VaultSource
+import app.index.files.security.Crypto
+import app.index.files.security.Vault
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -16,7 +20,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * do cache de miniaturas: "Limpar miniaturas" e a troca de local do cache não apagam a escolha,
  * e as miniaturas de todos os tamanhos passam a ser feitas a partir dela.
  * A chave é a origem + o id do arquivo: renomear/mover o vídeo volta à miniatura automática.
- * Pastas protegidas não usam (o arquivo ficaria sem cifra).
+ * Pastas bloqueadas: a escolha fica cifrada (chave de dados do cofre) em `files/vault/<id>/c/`,
+ * apagada junto com a proteção, nunca no diretório comum.
  */
 object CustomThumbs {
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
@@ -24,16 +29,26 @@ object CustomThumbs {
 
     private fun dir(ctx: Context) = File(ctx.applicationContext.filesDir, "thumbs_custom")
 
-    private fun file(ctx: Context, tag: String, item: FileItem) = File(dir(ctx), hash("$tag|${item.id}") + ".jpg")
+    private fun file(ctx: Context, src: FileSource, item: FileItem): File {
+        val h = hash("${src.cacheTag}|${item.id}")
+        return if (src is VaultSource) File(File(File(Vault.dir(ctx), src.entry.id), "c"), h)
+        else File(dir(ctx), "$h.jpg")
+    }
 
-    fun has(ctx: Context, src: FileSource, item: FileItem) = file(ctx, src.cacheTag, item).isFile
+    fun has(ctx: Context, src: FileSource, item: FileItem) = file(ctx, src, item).isFile
 
     /** Grava a escolha e descarta as miniaturas antigas do vídeo (geradas de novo a partir dela). */
     fun save(ctx: Context, src: FileSource, item: FileItem, frame: Bitmap) {
-        val f = file(ctx, src.cacheTag, item)
+        val f = file(ctx, src, item)
         f.parentFile?.mkdirs()
         val tmp = File(f.path + ".tmp")
-        tmp.outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        if (src is VaultSource) {
+            val bos = ByteArrayOutputStream()
+            frame.compress(Bitmap.CompressFormat.JPEG, 90, bos)
+            tmp.writeBytes(Crypto.encrypt(Vault.dataKey(ctx.applicationContext), bos.toByteArray()))
+        } else {
+            tmp.outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }
         if (!tmp.renameTo(f)) {
             f.delete()
             tmp.renameTo(f)
@@ -43,21 +58,24 @@ object CustomThumbs {
 
     /** Volta à miniatura automática. */
     fun clear(ctx: Context, src: FileSource, item: FileItem) {
-        file(ctx, src.cacheTag, item).delete()
+        file(ctx, src, item).delete()
         changed(ctx, src, item)
     }
 
     /** Lida no lugar do quadro automático (lado maior ≈ [maxSide]); null = não há escolha. */
-    fun load(ctx: Context, tag: String, item: FileItem, maxSide: Int): Bitmap? {
-        val f = file(ctx, tag, item)
+    fun load(ctx: Context, src: FileSource, item: FileItem, maxSide: Int): Bitmap? {
+        val f = file(ctx, src, item)
         if (!f.isFile) return null
+        val bytes = if (src is VaultSource) Crypto.decrypt(Vault.dataKey(ctx.applicationContext), f.readBytes()) else null
+        fun decode(o: BitmapFactory.Options): Bitmap? =
+            if (bytes != null) BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o) else BitmapFactory.decodeFile(f.path, o)
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(f.path, o)
+        decode(o)
         var sample = 1
         while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
         o.inJustDecodeBounds = false
         o.inSampleSize = sample
-        return BitmapFactory.decodeFile(f.path, o)
+        return decode(o)
     }
 
     fun addListener(l: () -> Unit) { listeners.add(l) }

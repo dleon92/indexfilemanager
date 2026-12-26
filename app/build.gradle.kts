@@ -89,6 +89,7 @@ dependencies {
     implementation(libs.jump3r)
     implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
+    implementation(libs.play.services.cast.framework)
     // Câmera secreta própria (sem tela de confirmação, foto e vídeo na mesma tela).
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)

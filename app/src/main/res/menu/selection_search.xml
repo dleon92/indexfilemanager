@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modo de seleção da pesquisa (toque longo / arraste). Itens de várias pastas: só excluir (cada um na pasta dele). -->
+<!-- Modo de seleção da pesquisa (toque longo / arraste). Itens de várias pastas: copiar, mover e excluir valem para cada um na pasta dele. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
@@ -14,6 +14,18 @@
         android:icon="@drawable/ic_share"
         android:title="@string/share"
         app:showAsAction="always" />
+
+    <item
+        android:id="@+id/sel_copy"
+        android:icon="@drawable/ic_copy"
+        android:title="@string/copy_to"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/sel_move"
+        android:icon="@drawable/ic_cut"
+        android:title="@string/move_to"
+        app:showAsAction="ifRoom" />
 
     <item
         android:id="@+id/sel_delete"

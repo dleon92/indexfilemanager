@@ -180,7 +180,7 @@ object OpRunner {
     )
 
     /** Pede um nome (nova pasta / renomear). Para arquivo, já seleciona o nome sem a extensão. */
-    fun askName(activity: MainActivity, title: Int, initial: String, isFile: Boolean, onName: (String) -> Unit) {
+    fun askName(activity: android.content.Context, title: Int, initial: String, isFile: Boolean, onName: (String) -> Unit) {
         val input = EditText(activity).apply {
             setSingleLine()
             hint = activity.getString(R.string.name_hint)

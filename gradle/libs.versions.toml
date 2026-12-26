@@ -10,6 +10,7 @@ docScanner = "16.0.0"
 libtorrent4j = "2.1.0-39"
 jump3r = "1.0.5"
 camerax = "1.7.0"
+castFramework = "22.1.0"
 
 [libraries]
 # Única dependência "pesada" permitida: AuthorizationClient (OAuth do Google Drive).
@@ -51,6 +52,10 @@ camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", vers
 camerax-video = { group = "androidx.camera", name = "camera-video", version.ref = "camerax" }
 camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 media3-effect = { group = "androidx.media3", name = "media3-effect", version.ref = "media3" }
+# Projetar vídeo (pós-v0.33): Chromecast, Google TV e TVs com Chromecast integrado. O protocolo
+# Cast é fechado (autenticação do aparelho): sem o SDK oficial não há como falar com eles. Usa o
+# receptor padrão do Google (sem registro); o DLNA das outras TVs é código próprio.
+play-services-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "castFramework" }
 
 [plugins]
 # AGP 9 já traz o Kotlin embutido: não é preciso aplicar o plugin kotlin-android.

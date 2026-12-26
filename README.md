@@ -65,6 +65,7 @@ app/src/main/java/app/index/files/
 | `ACCESS_LOCAL_NETWORK` | IndexWeb (v0.20.0): no Android 17, sem ela o sistema derruba as conexões da rede local (o PC não alcança o celular). Pedida ao ligar o IndexWeb. |
 | `POST_NOTIFICATIONS` | v0.22.0: no Android 13+ sem ela nenhuma notificação aparece (IndexWeb com o botão Desligar, streaming do Drive, cópias). Pedida uma vez ao ligar o IndexWeb; recusar não impede de ligar. |
 | `CHANGE_WIFI_MULTICAST_STATE` | IndexWeb (v0.20.0): endereço fixo `index.local` (mDNS); o Wi-Fi só entrega multicast com a trava. Só com o IndexWeb ligado. |
+| `REQUEST_INSTALL_PACKAGES` | Instalar APKs abertos no Index (depois da v0.33.0). O Android só deixa depois que o usuário libera "Instalar apps desconhecidos" para o Index; o Index explica e abre essa tela na primeira instalação. |
 | `MANAGE_EXTERNAL_STORAGE` | "Acesso a todos os arquivos" (Android 11+), ativado pelo usuário: adicionar pastas que o seletor do sistema recusa (Download inteira, raiz do armazenamento, raiz do cartão). |
 
 Acesso amplo só se o usuário ativar: "Adicionar pasta local" (Android 11+) explica e abre a tela
@@ -1081,7 +1082,7 @@ só havia a dica "Escolha uma pasta". Só números do sistema; nenhum nome de ar
 - **Uma autenticação só**: a digital/rosto/bloqueio do celular (ou a senha do app, se o bloqueio do app estiver ligado)
   abre a lista e todas as pastas, até rebloquear (sair da lista ou o tempo fora do app). Pastas antigas com senha
   própria passam a seguir a mesma regra; "Trocar senha" saiu.
-- **Atalho secreto na tela inicial**: três arrastos rápidos para cima (em até 3 s) revelam o cartão "Pastas
+- **Atalho secreto na tela inicial**: três arrastos para cima seguidos (cada um subindo pelo menos ~1 cm, até 1,5 s entre eles; conta pela distância, não pela velocidade ao soltar) revelam o cartão "Pastas
   bloqueadas" logo abaixo de "Este aparelho", com vibração. Ele some de novo ao sair da tela ou do app. O item do menu ⋮
   saiu; Configurações → Segurança continua como caminho alternativo.
 - Continuam ocultas como antes (listagem, busca, contagens, miniaturas, IndexWeb), com índice e miniaturas cifrados.
@@ -1183,6 +1184,184 @@ No editor de vídeo, os itens sobrepostos selecionados também têm "Trazer para
 trás": o item passa por cima (ou por baixo) do vizinho visível naquele momento; a ordem da lista
 `overlays` é a de desenho na prévia e na exportação.
 
+### Drive offline em pastas bloqueadas (depois da v0.33.0)
+
+Dentro de uma pasta bloqueada do Drive, "Manter offline" (seleção e pasta aberta) volta a aparecer,
+sem perguntar o destino: a cópia fica sempre na pasta privada do Index (`filesDir/drive_offline/`),
+nunca numa pasta pública, e não passa pelo índice de mídia (galeria). A marcação (`drive_pins`,
+coluna `vault` da v17 do banco) guarda só o id da pasta protegida, sem nome nem caminho; a listagem
+dessas pastas não vai para o cache comum (fica no índice cifrado, `VaultIndex`, feito ao navegar) e as
+cópias se chamam só `arquivo.<ext>` no disco. O progresso não mostra nomes; no gerenciador de
+downloads essas marcações só aparecem com a seção bloqueada aberta ("Pasta bloqueada (só no
+Index)", com o nome da pasta protegida quando é ela mesma) e sem "Onde fica". Desprotegida ou
+apagada a pasta, a próxima sincronização tira a marcação e as cópias. Uma pasta que já estava offline
+fora do bloqueio e depois foi bloqueada deixa de ser sincronizada (as cópias saem); marque-a de novo
+de dentro da seção bloqueada. Como nas pastas bloqueadas do aparelho, só o índice e as miniaturas são
+cifrados; os arquivos ficam no armazenamento privado do app.
+
+### Instalar APK (depois da v0.33.0)
+
+Tocar num `.apk` (pasta, Drive, pasta bloqueada, pesquisa, downloads, duplicados) abre o instalador
+do Index (`ui/ApkInstaller.kt`) em vez de mandar para outro app: copia o arquivo para
+`cache/apk_install/` (o Drive baixa, com Cancelar), lê o pacote (`getPackageArchiveInfo`) e mostra
+ícone, nome, pacote, versão, tamanho e se é instalação nova, atualização, mesma versão ou versão mais
+antiga. Instalar/Atualizar cria uma sessão do `PackageInstaller` (`PACKAGE_SOURCE_LOCAL_FILE` no
+Android 13+) e o Android mostra a confirmação final; o resultado volta pelo receiver
+`ApkInstaller$Result` (instalado, cancelado, assinatura diferente, incompatível, sem espaço,
+bloqueado, inválido). A cópia temporária é apagada ao instalar ou cancelar. Sem "Instalar apps
+desconhecidos" liberado, o Index explica e abre a tela do Android; a janela do APK fica aberta para
+tocar Instalar de novo na volta. "Abrir com…" continua oferecendo os outros apps. Pacotes divididos
+(`.apks`, `.xapk`) ainda não.
+
+### Ordenação por data e filtro por tipo (depois da v0.33.0)
+
+- **Padrão do gerenciador:** data de modificação, mais recentes primeiro (`Prefs.sortBy`/`sortAsc`).
+  Quem já usava o app passa uma vez para esse padrão (marca `sort_default_date`); depois vale o
+  que escolher em Configurações. Escolher "Data de modificação" (no menu da pasta ou como padrão)
+  já põe em ordem decrescente; "Nome" e "Tipo" voltam para A→Z; "Tamanho" mantém a direção.
+- **Filtrar por tipo** (menu de ordenação da pasta): lista as extensões dos arquivos da pasta,
+  com quantos de cada (os mais comuns primeiro), para marcar quais mostrar. Com o filtro ligado,
+  as pastas somem da lista e uma barra mostra "Só JPG, PNG" com Mudar e Limpar. Vale só para a
+  pasta em que foi escolhido: ao abrir outra, some. A cópia salva da pasta continua completa.
+- **Configurações:** "Dados e sobre" virou "Sobre" e fica sempre por último, depois de "Outros apps".
+
+### Créditos no "Sobre" (depois da v0.33.0)
+
+O "Sobre" mostra "Index File Manager", "Desenvolvido por Jivago Delleon Göergen" e a versão
+instalada, em todos os apps: no gerenciador (Configurações > Sobre), nas configurações do
+Index Music, Cinema, Photo e Documents (por último, depois de "Outros apps", com o registro de
+diagnóstico) e na página dos editores (`AboutCredits`). Tocar nos créditos abre o menu "Entrar em
+contato", que cria um e-mail novo no app de e-mail padrão (`ACTION_SENDTO`, assunto com a versão).
+
+### Projetar na TV: Chromecast e DLNA (depois da v0.33.0)
+
+Botão "Projetar na TV" na barra de cima do player (`ui/video/cast/`). Uma lista só (`CastPicker`)
+mostra, enquanto procura (~9 s, com "Procurar de novo"), os Chromecasts (Google Cast, pela
+MediaRouter) e as TVs DLNA/UPnP (SSDP M-SEARCH por AVTransport, código próprio em `Dlna`); uma TV
+com Chromecast integrado que também responde no DLNA aparece uma vez só. No Android 17+ pede antes
+a permissão de rede local (`ACCESS_LOCAL_NETWORK`, já declarada para o IndexWeb).
+
+- **Servidor da projeção** (`CastServer`): HTTP mínimo na rede local, ligado só enquanto projeta.
+  Cada arquivo tem um endereço com código aleatório de 128 bits; aceita Range (a TV pula para
+  qualquer ponto), responde aos cabeçalhos DLNA (`transferMode`, `contentFeatures` com OP=01) e
+  CORS (legenda no Chromecast). Lê o arquivo direto, do Drive pelo descritor com acesso aleatório
+  e de pasta bloqueada como no player. O `StreamService` fica em primeiro plano (texto "Projetando
+  vídeo na TV") para o Android não cortar a rede com a tela apagada.
+- **Controle remoto** (`res/layout/video_remote.xml`): o vídeo começa na TV no ponto em que estava
+  e o aparelho vira um controle, com fundo preto puro (no AMOLED esses pixels ficam apagados),
+  vetores em cinza discreto e brilho da janela no mínimo; a tela fica acesa enquanto projeta. Tem
+  tocar/pausar, voltar/avançar (os segundos dos dois toques), vídeo anterior/próximo, linha do
+  tempo, lista de reprodução (os vídeos da pasta, na ordem da tela), legenda, trilha de áudio,
+  volume da TV (os botões de volume do aparelho também mandam nela) e parar. Voltar pergunta se
+  para; parar devolve o vídeo para cá no mesmo ponto, parado. Fechar o player também para.
+  O teclado (espaço, setas) continua mandando na TV.
+- **Trilha de áudio:** só quando a TV informa as trilhas (Chromecast, conforme o formato); no DLNA
+  não há como trocar.
+- **Volume:** Chromecast pelo volume da sessão; DLNA pelo RenderingControl (de 2 em 2), quando a
+  TV oferece.
+- **Legenda:** as que estão ao lado do vídeo com o mesmo nome (SRT ou VTT; liga a primeira,
+  português antes), escolhidas no controle. Chromecast recebe WebVTT (SRT convertido na hora) e
+  troca na hora; no DLNA só as TVs Samsung (`CaptionInfo.sec` e `sec:CaptionInfoEx` com o SRT), e
+  trocar recomeça o vídeo no mesmo ponto. Legendas embutidas no arquivo e ajuste de sincronia não vão.
+- **Formatos:** quem decodifica é a TV (MP4/H.264 funciona em todas; MKV, HEVC e áudio AC-3/DTS
+  dependem do modelo). Se ela recusar, aparece o aviso e o vídeo volta para cá.
+- **Privacidade:** em pasta bloqueada o nome do vídeo não vai para a TV; a notificação não mostra
+  nome nenhum.
+
+### Bloquear o player de vídeo e trocar de vídeo deslizando (depois da v0.33.0)
+
+Botão de cadeado entre o tempo atual e a duração, embaixo da linha do tempo. Bloqueado, o player só
+toca: os controles somem e não voltam com toque, os gestos e as teclas não fazem nada (o volume
+continua com o sistema) e Voltar não fecha. A exceção: dois toques rápidos em qualquer lugar pausam
+ou continuam. Tocar mostra no canto superior direito um cadeado âmbar pequeno (40 dp no celular,
+56 dp no tablet; `ui/video/LockRing.kt`) que fica girando na horizontal, como uma moeda, enquanto
+espera; segurar o dedo em qualquer lugar da tela enche o anel em volta como um relógio e, ao dar a
+volta completa, desbloqueia e mostra os controles. Soltar antes (ou um segundo dedo) zera. O tempo da
+volta fica em Configurações > Vídeo ("Tempo segurando a tela para desbloquear o player": 2, 3, 5,
+8, 10 ou 15 s; padrão 5). O anel e o giro usam um relógio próprio, não animação do Android, para não
+terminar na hora com as animações desligadas.
+
+Desbloqueado, deslizar para a esquerda vai para o próximo vídeo da pasta e para a direita volta ao
+anterior, na ordem da tela, sem fechar o player (só os vídeos que tocam aqui; legendas com o mesmo
+nome e o ajuste de sincronia começam de novo). Sem a pasta (aberto pela pesquisa ou por outro app)
+não há para onde ir.
+
+### Barra do player com 4 botões e projeção sem internet (depois da v0.33.0)
+
+A barra de cima do player ficou com 4 botões: **Projetar**; **Editar** (menu: editor de vídeo, usar o quadro como
+miniatura, voltar à miniatura automática); **Áudio e legenda** (menu com as duas; com só uma delas disponível abre
+direto); **Configurações** do Index Cinema (pausa o vídeo e abre as configurações do app, sem passar pelo gerenciador).
+
+Projeção num Wi-Fi sem internet: o Android passa a usar os dados móveis como rede padrão, e a busca de TVs, os
+comandos e o endereço entregue à TV saíam pela rede errada. Agora tudo da projeção fica preso ao Wi-Fi (ou cabo)
+(`cast/Lan.kt`: socket da busca com `Network.bindSocket`, HTTP com `Network.openConnection`, IP da rede local). DLNA
+funciona inteiro sem internet; o Chromecast não: a TV baixa da internet o app receptor do Google antes de tocar.
+
+### Menos dados no streaming e brilho/volume deslizando (depois da v0.33.0)
+
+- **Buffer de 20 s**: o player busca no máximo 20 s à frente (`DefaultLoadControl` 15–20 s; antes o padrão de ~50 s),
+  então fechar o vídeo no meio não desperdiça minutos já baixados.
+- **Cache do streaming** (`VideoCache`): vídeos do Drive passam por um `SimpleCache` em `cache/video_stream` (até 2 GB,
+  os mais antigos saem primeiro; o Android também apaga se faltar espaço). Voltar, pular para trás ou assistir de novo
+  não baixa outra vez. A chave é id + tamanho + data do arquivo (o endereço do streaming muda a cada vez); arquivos do
+  aparelho não passam pelo cache.
+- **Cópia local primeiro**: além da cópia offline (que o player já usava), um vídeo do Drive já baixado para abrir
+  (`cache/drive_open`, igual ao do Drive) toca dessa cópia, sem rede.
+- **Brilho e volume**: deslizar para cima/baixo na metade esquerda muda o brilho (só no player; ao sair volta ao do
+  sistema) e na direita o volume de mídia, com o valor no meio da tela. Meia tela de altura vai de 0 a 100%. Começar
+  perto das bordas de cima e de baixo fica para os gestos do sistema; com o player bloqueado ou projetando, não vale.
+
+### Vídeo em segundo plano (depois da v0.33.0)
+
+O player de vídeo continua tocando com o app minimizado ou a tela desligada (`VideoBgService`, serviço em primeiro
+plano de reprodução de mídia, iniciado quando o vídeo começa a tocar com a tela à vista, como o Android exige).
+Fora da tela a faixa de imagem fica desligada (só som e legenda, para poupar bateria) e volta no próximo quadro-chave
+ao reabrir. A notificação não mostra o nome do vídeo: só "Vídeo tocando/pausado", com Pausar/Continuar e Parar, e
+tocar nela volta para o player. CPU e Wi-Fi ficam acordados (vídeos do Drive). Em Configurações → Vídeo, "Ao
+minimizar ou desligar a tela": Continuar tocando (padrão) ou Pausar o vídeo (o comportamento antigo). Projetando
+na TV, quem segura o app é o serviço da projeção.
+
+### Criar e editar textos (.txt e .md) (depois da v0.33.0)
+
+Editor de texto puro (`ui/doc/TextEditorFragment.kt`), aberto por cima do leitor de documentos pelo botão de lápis
+(ou Ctrl+E) em textos e Markdown (.txt, .md e os outros textos que o leitor mostra, como .log, .json, .xml). Barra com
+desfazer/refazer (digitação seguida vira um passo; até 500), pré-visualizar (só Markdown, mesmo visual do leitor) e
+salvar (grava por cima e continua no editor; o leitor mostra o texto novo). Sair com alterações pergunta: Salvar,
+Descartar ou Continuar editando. Teclado: Ctrl+S, Ctrl+Z, Ctrl+Y/Ctrl+Shift+Z, Ctrl+P (pré-visualizar), Esc.
+Guarda a codificação do arquivo (UTF-8, UTF-8 com BOM, UTF-16, Windows-1252) e as quebras de linha (LF ou CRLF);
+se o texto novo não couber no Windows-1252, salva em UTF-8 e avisa. Formatos de código usam letra de largura fixa
+e sem corretor. Até 2 MB. Arquivo aberto de outro app ("Abrir com") só é salvo se esse app deu permissão de escrita.
+Em .md, uma barra de formatação fica acima do teclado: negrito, itálico, riscado, título (toques seguidos mudam o
+nível: # → ## → ### → sem), lista, lista numerada, tarefa, citação, código (em linha ou bloco ``` com várias linhas
+selecionadas) e linha divisória. Com seleção, põe ou tira os símbolos em volta; sem seleção, põe o par com o cursor
+no meio (tocar de novo antes do fechamento passa por cima dele). Cada toque é um passo no desfazer. Ctrl+B e Ctrl+I.
+No gerenciador, menu ⋮ → Novo → "Arquivo de texto (.txt)" ou "Nota Markdown (.md)": pergunta o nome, cria o
+arquivo vazio na pasta (aparelho, Drive ou pasta bloqueada) e já abre no editor com o teclado.
+
+### Tela cheia de edição no editor de vídeo (depois da v0.33.0)
+
+Novo botão na barra de cima do editor de vídeo (ao lado da tela cheia), tecla E, ou o botão no canto da prévia em tela cheia. A prévia ocupa quase a tela toda e continua editável: mover, redimensionar e recortar objetos, e os botões ✕ ⏱ ⏭ deles. Embaixo ficam a linha do tempo com as faixas dos efeitos e os controles (sair, desfazer, refazer, tocar, quadro a quadro, zoom). Dois botões mostram ou escondem a linha do tempo (prévia ainda maior) e a coluna de ferramentas ao lado; a escolha é lembrada enquanto o editor está aberto. Esc, E ou Voltar saem. As próprias views do editor são levadas para a tela cheia e devolvidas ao sair (VideoEditorFragment.enterEditFull).
+
+### Miniaturas ao arrastar a linha do tempo do player (depois da v0.33.0)
+
+Ao arrastar a linha do tempo do Index Cinema, um balão acima da bolinha mostra a miniatura mais próxima já pronta e o tempo. As miniaturas são geradas por subdivisão em potências de 2 (ui/video/ScrubThumbs.kt):
+- quando o vídeo fica pronto para tocar (não antes, para não atrasar o início), carrega 16 pontos igualmente espaçados se o vídeo está no aparelho (ou tem cópia local) e 8 se vem do Drive por streaming, na ordem 0, 1/2, 1/4, 3/4… (o vídeo fica coberto por igual desde a primeira);
+- com o dedo na linha do tempo, refina só perto dele: em cada nível seguinte (o dobro de pontos) gera o ponto mais próximo do dedo e os dois vizinhos; os pontos anteriores continuam valendo;
+- para de dividir onde não adianta: se os dois pontos prontos em volta vieram do mesmo quadro-chave (mesma imagem), e nunca abaixo de 1 s entre pontos;
+- pausa enquanto o player está carregando (a internet fica para o vídeo), exceto com o dedo na linha do tempo;
+- usa o quadro-chave mais perto de cada ponto (MediaMetadataRetriever, OPTION_CLOSEST_SYNC), 256 px no lado maior, guardado como JPEG.
+O que foi gerado fica em cacheDir/scrub (um arquivo por vídeo, até 64 MB no total, os vistos há mais tempo saem primeiro) e volta ao reabrir o vídeo; "Limpar miniaturas" nas Configurações apaga também essas. Em pasta bloqueada, ficam só na memória.
+
+### Index no seletor de arquivos do Android (depois da v0.33.0)
+
+O Android não deixa trocar o seletor de pastas do sistema; o Index entra de duas formas:
+
+- **Local no menu lateral ☰ do seletor** (`data/IndexDocs.kt`, DocumentsProvider): outros apps recebem um arquivo ou uma pasta inteira do Index, do aparelho ou do Drive. No aparelho dá para criar, editar, renomear e apagar; Drive é só leitura (e documentos Google não abrem). Desliga em Configurações → "Aparecer no seletor de arquivos do Android".
+- **Tela própria para escolher arquivos** (`ui/PickFileActivity.kt`, ACTION_GET_CONTENT): filtra pelo tipo pedido, aceita escolha múltipla e entrega só leitura. Não vale para pastas.
+- Pastas bloqueadas nunca aparecem, nem para quem recebeu a pasta de cima. O id do documento leva o caminho desde a raiz e cada passo é conferido, então quem recebeu uma pasta não alcança nada fora dela.
+- Com o bloqueio do app ligado, os dois pedem a autenticação (no seletor do sistema ela vale 5 min). Apps que já receberam acesso continuam lendo o que receberam.
+- Nenhuma permissão nova.
+
 ## Próximas etapas (planejadas)
 
 - **Lixeira local**: excluir no aparelho manda para uma lixeira do Index (restaurar, esvaziar, apagar sozinho após um
@@ -1194,6 +1373,14 @@ trás": o item passa por cima (ou por baixo) do vizinho visível naquele momento
   (empilhar contra ruído), bracketing de foco e Ultra HDR. Mais lento (3–5 s com noturno) e pesado (>30 MB por clique
   com RAW e bracketing); o modo Foto continua rápido. Depois, talvez juntar os pacotes no Index Photo. Aguardando os
   testes da câmera atual. Detalhes em `contexto.txt`.
+- **Colar numa janela**: copiar ou recortar abre por cima uma nova janela do Index, um pouco deslocada para baixo, onde
+  se navega até a pasta de destino; tocar fora cancela e volta à pasta de origem. Ao escolher, a janela fecha e a pasta
+  de origem mostra o progresso. Detalhes em `contexto.txt`.
+- **Modo de exibição pelo menu**: opção "Exibição" no menu ⋮ da pasta (miniaturas extragrandes, grandes, médias,
+  pequenas, lista e detalhes), para aparelhos sem multitoque, onde a pinça não funciona.
+- **Vídeo em janela flutuante (Picture in Picture)**: ao minimizar, o vídeo continua numa janelinha por cima dos
+  outros apps. Exige preparar a janela que mostra o player (o gerenciador também abre vídeos) para entrar e sair do
+  modo, esconder os controles nele e tratar a proporção; ficou para depois do segundo plano.
 
 ## Dependências
 
@@ -1209,6 +1396,7 @@ trás": o item passa por cima (ou por baixo) do vizinho visível naquele momento
 | `androidx.camera:camera-camera2`, `-lifecycle`, `-video`, `-view` 1.7.0 | Câmera secreta própria (v0.33.0): a câmera do sistema, chamada por outro app, mostra "Confirmar / Repetir" a cada foto e não troca entre foto e vídeo. O CameraX é a biblioteca oficial que resolve as diferenças entre câmeras dos fabricantes (Camera2 direto seria muito código e frágil); o `-view` traz a visualização com zoom e foco por toque. |
 | `androidx.media3:media3-transformer` e `media3-effect` 1.8.0 | Editor de vídeo: exportar com cortes, efeitos e itens sobrepostos (`VideoExport`, `Render`) e efeitos na GPU (`LensEffect`, `PreviewFx`). O Android só tem `MediaCodec`/`MediaMuxer` crus; o Transformer é o caminho oficial para recodificar com efeitos, e é da mesma versão do player. |
 | `org.libtorrent4j:libtorrent4j` 2.1.0-39 (+ nativas arm64 e arm) | Gerenciador de downloads (v0.30.0): torrents e links magnet. Não há implementação de BitTorrent no Android; a libtorrent (C++) é a referência. É a maior parte do salto do APK (de ~1,7 MB para ~13,7 MB), por causa das bibliotecas nativas das duas arquiteturas. |
+| `com.google.android.gms:play-services-cast-framework` 22.1.0 | Projetar vídeo (depois da v0.33.0) em Chromecast, Google TV e TVs com Chromecast integrado. O protocolo Cast exige a autenticação do aparelho feita pelo Google Play services: não há como falar com um Chromecast sem o SDK oficial. Usa o receptor padrão do Google (sem registro) e traz a `androidx.mediarouter` (descoberta). A notificação e a sessão de mídia do SDK ficam desligadas (mostrariam o nome do vídeo). Sem Play services (centrais multimídia), só o DLNA, que é código próprio. +~280 KB no APK após R8. |
 
 Nenhuma outra (v0.19.0 a v0.29.1 não trouxeram nenhuma, a v0.30.0 só as duas acima, a v0.31.0 nenhuma,
 pois o editor de fotos usa só o Canvas do Android, e o editor de áudio só o jump3r: o servidor do

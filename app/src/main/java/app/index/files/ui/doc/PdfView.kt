@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
 import android.util.LruCache
 import android.view.GestureDetector
@@ -255,12 +257,137 @@ class PdfView(ctx: Context, private val renderer: PdfRenderer, private val onPag
     }
 
     override fun dispatchDraw(c: Canvas) {
-        if (scale == 1f && panX == 0f) return super.dispatchDraw(c)
-        c.save()
-        c.translate(-panX, 0f)
-        c.scale(scale, scale)
+        val plain = scale == 1f && panX == 0f
+        if (!plain) {
+            c.save()
+            c.translate(-panX, 0f)
+            c.scale(scale, scale)
+        }
         super.dispatchDraw(c)
-        c.restore()
+        drawMatches(c)
+        if (!plain) c.restore()
+    }
+
+    // ---- Busca por palavra (Android 15+, ou 11+ com o módulo do sistema atualizado) ----
+
+    /** Uma ocorrência: página e retângulos em pontos do PDF (uma palavra quebrada em linhas tem vários). */
+    private class Match(val page: Int, val rects: List<RectF>)
+
+    private val pageW = FloatArray(pageCount)
+    private val pageH = FloatArray(pageCount)
+    private var matches: List<Match> = emptyList()
+    private var byPage: Map<Int, List<Int>> = emptyMap()
+    private var searchGen = 0
+
+    /** Ocorrência em destaque (-1 = nenhuma). */
+    var current = -1
+        private set
+    val matchCount get() = matches.size
+
+    private val hitPaint = Paint().apply { color = 0x66FFC107 }
+    private val curPaint = Paint().apply { color = 0x99FF6D00.toInt() }
+
+    /**
+     * Procura [q] no PDF inteiro, em blocos de páginas (a renderização entra entre um bloco e outro).
+     * [onUpdate] a cada bloco: total achado até ali e se terminou. A primeira ocorrência já aparece.
+     */
+    fun search(q: String, onUpdate: (count: Int, done: Boolean) -> Unit) {
+        val g = ++searchGen
+        matches = emptyList()
+        byPage = emptyMap()
+        current = -1
+        invalidate()
+        if (q.isBlank()) { onUpdate(0, true); return }
+        searchFrom(0, q, g, ArrayList(), onUpdate)
+    }
+
+    @SuppressLint("NewApi")
+    private fun searchFrom(from: Int, q: String, g: Int, acc: ArrayList<Match>, onUpdate: (Int, Boolean) -> Unit) {
+        if (closed || g != searchGen) return
+        exec.execute {
+            if (closed || g != searchGen) return@execute
+            val found = ArrayList<Match>()
+            val to = minOf(pageCount, from + 8)
+            for (i in from until to) {
+                if (closed || g != searchGen) return@execute
+                try {
+                    renderer.openPage(i).use { p ->
+                        pageW[i] = p.width.toFloat()
+                        pageH[i] = p.height.toFloat()
+                        for (m in p.searchText(q)) {
+                            val rects = m.bounds.map { RectF(it) }
+                            if (rects.isNotEmpty()) found.add(Match(i, rects))
+                        }
+                    }
+                } catch (e: Exception) { // página ilegível: segue nas outras
+                }
+            }
+            Bg.main.post {
+                if (closed || g != searchGen) return@post
+                acc.addAll(found)
+                if (found.isNotEmpty()) {
+                    matches = ArrayList(acc)
+                    byPage = matches.indices.groupBy { matches[it].page }
+                    if (current < 0) { current = 0; reveal() }
+                    invalidate()
+                }
+                val done = to >= pageCount
+                onUpdate(matches.size, done)
+                if (!done) searchFrom(to, q, g, acc, onUpdate)
+            }
+        }
+    }
+
+    /** Vai para a ocorrência seguinte (dir = 1) ou anterior (-1), dando a volta. */
+    fun step(dir: Int) {
+        if (matches.isEmpty()) return
+        current = Math.floorMod(current + dir, matches.size)
+        reveal()
+        invalidate()
+    }
+
+    fun clearSearch() {
+        searchGen++
+        matches = emptyList()
+        byPage = emptyMap()
+        current = -1
+        invalidate()
+    }
+
+    /** Rola até a ocorrência atual, deixando-a no terço de cima da tela. */
+    private fun reveal() {
+        val m = matches.getOrNull(current) ?: return
+        val pw = pageW[m.page]
+        if (pw <= 0f || width == 0) return
+        val r = m.rects[0]
+        val k = width / pw
+        val ky = width * ratio[m.page] / pageH[m.page].coerceAtLeast(1f)
+        stopScroll()
+        lm.scrollToPositionWithOffset(m.page, ((height / scale) / 3f - r.top * ky).toInt())
+        if (scale > 1f) panX = (r.centerX() * k * scale - width / 2f).coerceIn(0f, width * scale - width)
+        post { report(); invalidate() }
+    }
+
+    private fun drawMatches(c: Canvas) {
+        if (byPage.isEmpty()) return
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            val h = getChildViewHolder(v) as? Holder ?: continue
+            val idx = byPage[h.page] ?: continue
+            val pw = pageW[h.page]
+            val ph = pageH[h.page]
+            if (pw <= 0f || ph <= 0f) continue
+            val kx = v.width / pw
+            val ky = v.height / ph
+            val pad = 2f * resources.displayMetrics.density
+            for (n in idx) {
+                val paint = if (n == current) curPaint else hitPaint
+                for (r in matches[n].rects) {
+                    c.drawRect(v.left + r.left * kx - pad, v.top + r.top * ky - pad,
+                        v.left + r.right * kx + pad, v.top + r.bottom * ky + pad, paint)
+                }
+            }
+        }
     }
 
     // Teclado: Page Up/Down, setas.

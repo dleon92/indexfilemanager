@@ -60,10 +60,24 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             getString(R.string.sort_type),
             getString(R.string.sort_date),
         )
-        choiceRow(view, R.id.row_sort, R.string.default_sort, sorts, { prefs.sortBy }) { prefs.sortBy = it }
+        choiceRow(view, R.id.row_sort, R.string.default_sort, sorts, { prefs.sortBy }) {
+            prefs.sortBy = it
+            // Data: mais recentes primeiro; nome e tipo: A→Z.
+            val asc = when (it) {
+                app.index.files.data.SortSpec.DATE -> false
+                app.index.files.data.SortSpec.SIZE -> prefs.sortAsc
+                else -> true
+            }
+            prefs.sortAsc = asc
+            view.findViewById<CompoundButton>(R.id.sort_desc).isChecked = !asc
+        }
         switch(view, R.id.sort_desc, !prefs.sortAsc) { prefs.sortAsc = !it }
         switch(view, R.id.folders_first, prefs.foldersFirst) { prefs.foldersFirst = it }
         switch(view, R.id.show_hidden, prefs.showHidden) { prefs.showHidden = it }
+        switch(view, R.id.system_picker, prefs.systemPicker) {
+            prefs.systemPicker = it
+            app.index.files.data.IndexDocs.rootsChanged(requireContext().applicationContext)
+        }
         switch(view, R.id.internal_viewer, prefs.internalViewer) { prefs.internalViewer = it }
         switch(view, R.id.internal_docs, prefs.internalDocs) { prefs.internalDocs = it }
         switch(view, R.id.internal_player, prefs.internalPlayer) { prefs.internalPlayer = it }
@@ -105,6 +119,13 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             { seekOpts.indexOf(prefs.seekForwardSec).coerceAtLeast(0) }) { prefs.seekForwardSec = seekOpts[it] }
         choiceRow(view, R.id.row_seek_back, R.string.seek_back_title, seekLabels,
             { seekOpts.indexOf(prefs.seekBackSec).coerceAtLeast(0) }) { prefs.seekBackSec = seekOpts[it] }
+        val unlockOpts = intArrayOf(2, 3, 5, 8, 10, 15)
+        choiceRow(view, R.id.row_video_unlock, R.string.video_unlock_time_title,
+            unlockOpts.map { getString(R.string.seconds_n, it) }.toTypedArray(),
+            { unlockOpts.indexOf(prefs.videoUnlockSec).coerceAtLeast(0) }) { prefs.videoUnlockSec = unlockOpts[it] }
+        choiceRow(view, R.id.row_video_background, R.string.video_bg_setting,
+            arrayOf(getString(R.string.video_bg_setting_on), getString(R.string.video_bg_setting_off)),
+            { if (prefs.videoBackground) 0 else 1 }) { prefs.videoBackground = it == 0 }
         bindStartFolder(view)
         bindGalleryFolder(view)
         bindDownloads(view)
@@ -112,6 +133,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val ctx = requireContext()
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
         view.findViewById<TextView>(R.id.about_version).text = getString(R.string.about_version, version)
+        view.findViewById<View>(R.id.about_credits).setOnClickListener { v -> AboutCredits.contactMenu(v) }
         // Registro de diagnóstico (sempre ligado): compartilhar para estudar um erro.
         val diag = view.findViewById<View>(R.id.row_diag)
         diag.findViewById<TextView>(R.id.title).setText(R.string.diag_title)
@@ -200,7 +222,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 .setTitle(R.string.thumb_clear)
                 .setMessage(R.string.thumb_clear_confirm)
                 .setPositiveButton(R.string.clear) { _, _ ->
-                    Bg.run({ tm.clearAll() }) {
+                    val appCtx = requireContext().applicationContext
+                    Bg.run({
+                        tm.clearAll()
+                        app.index.files.ui.video.ScrubThumbs.clearAll(appCtx)
+                    }) {
                         refreshSize(tm, sizeText)
                         refreshSize(tm, driveText, drive = true)
                     }
@@ -805,9 +831,13 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             addProtectedRow(box)
             addSecretCameraRows(box)
         }
-        // Configurações de um app (Index Music, Cinema…): "Outros apps" no fim.
+        // Configurações de um app (Index Music, Cinema…): "Outros apps" e, por último, "Sobre"
+        // (créditos e registro de diagnóstico), igual ao gerenciador.
         arguments?.getString(ARG_MODULE)?.let { mod ->
-            box.addView(ModuleSettings.otherAppsRow(LayoutInflater.from(requireContext()), box, mod) { activity as? SettingsHost })
+            val about = box.findViewWithTag<View>("section_about")
+            val at = if (about != null) box.indexOfChild(about) else box.childCount
+            box.addView(ModuleSettings.otherAppsRow(LayoutInflater.from(requireContext()), box, mod) { activity as? SettingsHost }, at)
+            about?.visibility = View.VISIBLE
         }
     }
 

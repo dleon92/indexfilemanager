@@ -137,7 +137,8 @@ object Downloads {
     fun onDone(ctx: Context) = prefs(ctx).getInt("on_done", ON_NOTIFY).coerceIn(ON_NOTIFY, ON_NOTHING)
     fun setOnDone(ctx: Context, v: Int) = prefs(ctx).edit().putInt("on_done", v).apply()
 
-    class Dest(val root: Long, val ids: String, val names: String)
+    /** [vault]: id da pasta bloqueada de destino (o caminho fica dentro dela). */
+    class Dest(val root: Long, val ids: String, val names: String, val vault: String? = null)
 
     fun dest(ctx: Context): Dest {
         val p = prefs(ctx)

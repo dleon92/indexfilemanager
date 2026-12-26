@@ -98,6 +98,13 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
     private var discardDraft = false
 
     private var open: Open? = null
+
+    /**
+     * Vídeo de pasta bloqueada: nada de rascunho guardado (nem em "Edições em andamento"), as
+     * cópias de trabalho saem ao fechar, o resultado não vai para a galeria e o nome não aparece
+     * nos apps recentes. As cópias ficam só na área privada do app enquanto o editor trabalha.
+     */
+    private val locked get() = open?.source is VaultSource
     private val clips = ArrayList<Clip>()
     private var sel = 0
     private var fx = VideoFx()
@@ -198,6 +205,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
         top.addView(undoBtn)
         top.addView(redoBtn)
         top.addView(iconButton(R.drawable.ic_fullscreen, R.string.ve_full) { enterFull() })
+        top.addView(iconButton(R.drawable.ic_fullscreen_edit, R.string.ve_full_edit) { enterEditFull() })
         top.addView(iconButton(R.drawable.ic_keyboard, R.string.ve_keys) { showKeys() })
         top.addView(iconButton(R.drawable.ic_info, R.string.ve_info) { showDetails() })
         col.addView(top, LinearLayout.LayoutParams(-1, dp(48)))
@@ -425,7 +433,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
         // Fechado pelo Android (sem passar por close): fica, para continuar depois.
         if (draftId.isEmpty()) return
         val app = requireContext().applicationContext
-        if (!closing || !discardDraft) {
+        if (!locked && (!closing || !discardDraft)) {
             saveDraft()
             return
         }
@@ -504,6 +512,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
 
     /** Há uma edição guardada deste mesmo vídeo: continuar ou começar do zero. */
     private fun offerDraft(o: Open, first: Clip) {
+        if (locked) return
         val key = keyOf(o) ?: return
         openKey = key
         val app = requireContext().applicationContext
@@ -539,6 +548,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
 
     /** Grava o projeto (só se houver edição); chamado a cada mudança e ao sair da tela. */
     private fun saveDraft() {
+        if (locked) return
         if (draftId.isEmpty() || clips.isEmpty() || histPos < 0) return
         val ctx = context ?: return
         if (!hasChanges()) {
@@ -697,7 +707,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
     private fun taskTitle() {
         val act = activity as? VideoEditActivity ?: return
         val name = clips.firstOrNull()?.src?.name ?: return
-        val label = getString(R.string.ve_title) + " · " + name
+        val label = if (locked) getString(R.string.ve_title) else getString(R.string.ve_title) + " · " + name
         @Suppress("DEPRECATION")
         act.setTaskDescription(
             if (android.os.Build.VERSION.SDK_INT >= 28) android.app.ActivityManager.TaskDescription(label, R.drawable.ic_video_editor_launcher)
@@ -2806,7 +2816,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
 
     private fun canOverwrite(): Boolean {
         val s = clips.firstOrNull()?.src ?: return false
-        return (s.item != null && s.source != null && s.source !is VaultSource) || s.externalWritable
+        return (s.item != null && s.source != null) || s.externalWritable
     }
 
     private fun askSave(convert: Boolean = false) {
@@ -3119,6 +3129,10 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
             layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), g).apply { setMargins(dp(16), dp(16), dp(16), dp(16)) }
         }
         box.addView(faint(R.drawable.ic_close, R.string.ve_full_exit, Gravity.TOP or Gravity.START) { exitFull() })
+        box.addView(faint(R.drawable.ic_fullscreen_edit, R.string.ve_full_edit, Gravity.BOTTOM or Gravity.END) {
+            exitFull()
+            enterEditFull()
+        }.apply { (layoutParams as FrameLayout.LayoutParams).bottomMargin = dp(56) })
         val mute = faint(R.drawable.ic_volume_up, R.string.ve_preview_mute, Gravity.TOP or Gravity.END) { toggleMute() }
         muteBtn = mute
         box.addView(mute)
@@ -3227,10 +3241,127 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
         }
     }
 
+    // ---- Tela cheia de edição ----
+
+    /** Na tela cheia de edição (prévia grande, objetos editáveis, linha do tempo e ferramentas à mão). */
+    private var editFull = false
+
+    /**
+     * Tela cheia para editar: a prévia ocupa quase toda a tela e continua aceitando mover,
+     * redimensionar, recortar e os botões ✕ ⏱ ⏭ dos objetos. Embaixo ficam a linha do tempo,
+     * as faixas dos efeitos e os controles de reprodução; as ferramentas abrem numa coluna ao lado.
+     * As próprias views do editor são levadas para cá e devolvidas ao sair.
+     */
+    private fun enterEditFull() {
+        if (fullExit != null || clips.isEmpty() || working) return
+        val ctx = requireContext()
+        val root = requireView() as FrameLayout
+        val transport = playBtn.parent as? ViewGroup ?: return
+        val tools = panel.parent as? View ?: return
+        // Tira cada view do lugar guardando onde estava; devolve na ordem inversa.
+        val moved = ArrayList<Triple<View, ViewGroup, Pair<Int, ViewGroup.LayoutParams>>>()
+        fun take(v: View): View {
+            val pr = v.parent as ViewGroup
+            moved.add(Triple(v, pr, pr.indexOfChild(v) to v.layoutParams))
+            pr.removeView(v)
+            return v
+        }
+        val box = FrameLayout(ctx).apply {
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+            isFocusable = true
+        }
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(col, FrameLayout.LayoutParams(-1, -1))
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        col.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
+        row.addView(take(fit), LinearLayout.LayoutParams(0, -1, 1f))
+        val sw = resources.displayMetrics.widthPixels
+        val toolsW = minOf(dp(340), (sw * 0.42f).toInt())
+        row.addView(take(tools), LinearLayout.LayoutParams(toolsW, -1))
+        tools.visibility = if (editTools) View.VISIBLE else View.GONE
+
+        val strip = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF101010.toInt())
+            setPadding(dp(8), dp(2), dp(8), 0)
+        }
+        col.addView(strip, LinearLayout.LayoutParams(-1, -2))
+        val timeline = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        timeline.addView(take(wave), LinearLayout.LayoutParams(-1, dp(56)))
+        timeline.addView(take(lane), LinearLayout.LayoutParams(-1, -2))
+        timeline.visibility = if (editTimeline) View.VISIBLE else View.GONE
+        strip.addView(timeline, LinearLayout.LayoutParams(-1, -2))
+
+        val ctl = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        ctl.addView(iconButton(R.drawable.ic_close, R.string.ve_full_exit) { exitFull() })
+        ctl.addView(take(undoBtn))
+        ctl.addView(take(redoBtn))
+        ctl.addView(take(transport), LinearLayout.LayoutParams(0, -2, 1f))
+        lateinit var timelineBtn: ImageButton
+        lateinit var toolsBtn: ImageButton
+        fun mark(b: ImageButton, on: Boolean) {
+            b.imageTintList = ColorStateList.valueOf(if (on) AMBER else Color.WHITE)
+        }
+        timelineBtn = iconButton(R.drawable.ic_timeline, R.string.ve_full_timeline) {
+            editTimeline = !editTimeline
+            timeline.visibility = if (editTimeline) View.VISIBLE else View.GONE
+            mark(timelineBtn, editTimeline)
+        }
+        toolsBtn = iconButton(R.drawable.ic_tune, R.string.ve_full_tools) {
+            editTools = !editTools
+            tools.visibility = if (editTools) View.VISIBLE else View.GONE
+            mark(toolsBtn, editTools)
+        }
+        mark(timelineBtn, editTimeline)
+        mark(toolsBtn, editTools)
+        ctl.addView(timelineBtn)
+        ctl.addView(toolsBtn)
+        val mute = iconButton(R.drawable.ic_volume_up, R.string.ve_preview_mute) { toggleMute() }
+        muteBtn = mute
+        ctl.addView(mute)
+        updateMuteBtn()
+        strip.addView(ctl, LinearLayout.LayoutParams(-1, -2))
+
+        // Barras do sistema escondidas; só o recorte da câmera é respeitado.
+        ViewCompat.setOnApplyWindowInsetsListener(box) { _, wi ->
+            val c = wi.getInsets(WindowInsetsCompat.Type.displayCutout())
+            col.setPadding(c.left, c.top, c.right, c.bottom)
+            wi
+        }
+        root.addView(box, FrameLayout.LayoutParams(-1, -1))
+        ViewCompat.requestApplyInsets(box)
+        val win = requireActivity().window
+        val bars = androidx.core.view.WindowInsetsControllerCompat(win, box)
+        bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        box.requestFocus()
+        editFull = true
+        fullExit = {
+            bars.show(WindowInsetsCompat.Type.systemBars())
+            tools.visibility = View.VISIBLE
+            for ((v, pr, at) in moved.asReversed()) {
+                (v.parent as? ViewGroup)?.removeView(v)
+                pr.addView(v, at.first.coerceAtMost(pr.childCount), at.second)
+            }
+            root.removeView(box)
+            muteBtn = null
+            view?.post { refreshClips() }
+        }
+    }
+
+    /** Lembrados entre uma tela cheia de edição e outra. */
+    private var editTimeline = true
+    private var editTools = false
+
     private fun exitFull() {
         val f = fullExit ?: return
         if (holdRate != 0f) endHold()
         fullExit = null
+        editFull = false
         pausePlayer()
         f()
         view?.requestFocus()
@@ -3645,7 +3776,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
     private fun askName(opts: ExportOpts, typed: String? = null, dest: Downloads.Dest? = null, ext: String = outExt(opts), done: ((String, Downloads.Dest?) -> Unit)? = null) {
         val ctx = requireContext()
         val s = clips.first().src
-        val sameDir = s.source != null && s.parentId != null && s.source !is VaultSource
+        val sameDir = s.source != null && s.parentId != null
         if (dest == null && !sameDir) {
             // Sem pasta do original (veio de outro app): escolhe primeiro.
             DestPicker.pick(requireActivity(), android = false, title = R.string.ae_dest_title, here = R.string.dl_save_here) { picked ->
@@ -3868,7 +3999,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
     /** Pasta do original quando houver; senão o seletor. [done] null = pasta do original. */
     private fun pickFolder(done: (Downloads.Dest?) -> Unit) {
         val s = clips.first().src
-        if (s.source != null && s.parentId != null && s.source !is VaultSource) done(null)
+        if (s.source != null && s.parentId != null) done(null)
         else DestPicker.pick(requireActivity(), android = false, title = R.string.ae_dest_title, here = R.string.dl_save_here) { if (isAdded) done(it) }
     }
 
@@ -4090,6 +4221,16 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
             close(discard = true)
             return
         }
+        if (locked) {
+            // Pasta bloqueada: não há rascunho para guardar.
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.ed_discard_title)
+                .setMessage(R.string.ve_discard_msg)
+                .setPositiveButton(R.string.ed_discard) { _, _ -> close(discard = true) }
+                .setNegativeButton(R.string.ed_keep_editing, null)
+                .show()
+            return
+        }
         AlertDialog.Builder(requireContext())
             .setTitle(R.string.ve_close_title)
             .setMessage(R.string.ve_close_msg)
@@ -4114,7 +4255,13 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
     }
 
     override fun onKey(e: KeyEvent): Boolean {
-        if (fullExit != null) {
+        if (editFull) {
+            // Tela cheia de edição: Esc, F ou E saem; o resto funciona como no editor.
+            if (!e.isCtrlPressed && (e.keyCode == KeyEvent.KEYCODE_ESCAPE || e.keyCode == KeyEvent.KEYCODE_F || e.keyCode == KeyEvent.KEYCODE_E)) {
+                if (e.repeatCount == 0) exitFull()
+                return true
+            }
+        } else if (fullExit != null) {
             when (e.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_F -> if (e.repeatCount == 0) exitFull()
                 KeyEvent.KEYCODE_M -> if (e.repeatCount == 0) toggleMute()
@@ -4128,6 +4275,7 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
         }
         when {
             e.keyCode == KeyEvent.KEYCODE_F && !e.isCtrlPressed -> if (e.repeatCount == 0) enterFull()
+            e.keyCode == KeyEvent.KEYCODE_E && !e.isCtrlPressed && !editFull -> if (e.repeatCount == 0) enterEditFull()
             e.keyCode == KeyEvent.KEYCODE_M && !e.isCtrlPressed -> if (e.repeatCount == 0) toggleMute()
             e.keyCode == KeyEvent.KEYCODE_I && !e.isCtrlPressed -> if (e.repeatCount == 0) showDetails()
             e.keyCode == KeyEvent.KEYCODE_SLASH && e.isShiftPressed -> showKeys()
@@ -4313,8 +4461,9 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
             cacheDir(ctx).listFiles()?.forEach { if (it.lastModified() < old) it.delete() }
         }
 
-        /** O vídeo pode ser editado aqui? (fora das pastas protegidas) */
-        fun editable(item: FileItem, source: FileSource): Boolean = source !is VaultSource && !item.isDir
+        /** O vídeo pode ser editado aqui? (pastas bloqueadas também: ver [locked]) */
+        @Suppress("UNUSED_PARAMETER")
+        fun editable(item: FileItem, source: FileSource): Boolean = !item.isDir
 
         /** Abre o editor por cima de [containerId]. */
         fun open(act: FragmentActivity, containerId: Int, o: Open): Boolean {
@@ -4352,14 +4501,14 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
                 val sameKind = srcExt == ext || ext == "mp4" && srcExt in setOf("mov", "m4v", "qt")
                 if (sameKind) {
                     val saved = source.overwrite(parent, item, mime, out)
-                    if (saved.id.startsWith("/")) android.media.MediaScannerConnection.scanFile(app, arrayOf(saved.id), null, null)
+                    if (source !is VaultSource && saved.id.startsWith("/")) android.media.MediaScannerConnection.scanFile(app, arrayOf(saved.id), null, null)
                 } else {
                     // Outro formato: grava o novo com a extensão certa e só então apaga o antigo.
                     val dir = parent ?: throw java.io.IOException(app.getString(R.string.ae_no_folder))
                     val name = unique(source.listChildren(dir).map { it.name }.toSet(), item.name.substringBeforeLast('.') + "." + ext)
                     val n = out.inputStream().use { source.write(dir, name, mime, out.length(), it, { job.cancelled }, {}) }
                     source.delete(dir, item)
-                    if (n.id.startsWith("/")) android.media.MediaScannerConnection.scanFile(app, arrayOf(n.id, item.id), null, null)
+                    if (source !is VaultSource && n.id.startsWith("/")) android.media.MediaScannerConnection.scanFile(app, arrayOf(n.id, item.id), null, null)
                 }
                 return app.getString(R.string.ve_saved_over)
             }
@@ -4380,7 +4529,8 @@ class VideoEditorFragment : Fragment(), MainActivity.KeyTarget, WaveformView.Lis
             }
             val name = unique(source.listChildren(dir).map { it.name }.toSet(), name0)
             val saved = out.inputStream().use { source.write(dir, name, mime, out.length(), it, { job?.cancelled == true }, { n -> job?.let { j -> j.progress = 0.9f + 0.1f * n / out.length().coerceAtLeast(1) } }) }
-            if (saved.id.startsWith("/")) android.media.MediaScannerConnection.scanFile(app, arrayOf(saved.id), null, null)
+            // Pasta bloqueada: fora da galeria.
+            if (source !is VaultSource && saved.id.startsWith("/")) android.media.MediaScannerConnection.scanFile(app, arrayOf(saved.id), null, null)
             return saved
         }
 

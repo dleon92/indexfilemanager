@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Editor de texto (.txt, .md e outros textos puros): barra no topo e o texto abaixo. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/te_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/idxBg"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/te_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/idxToolbar"
+        android:elevation="2dp"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/te_back"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_back"
+            android:tint="?attr/idxText" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/te_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:textColor="?attr/idxText"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/te_info"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:textColor="?attr/idxTextSecondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/te_undo"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/te_undo"
+            android:src="@drawable/ic_undo"
+            android:tint="?attr/idxText" />
+
+        <ImageButton
+            android:id="@+id/te_redo"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/te_redo"
+            android:src="@drawable/ic_redo"
+            android:tint="?attr/idxText" />
+
+        <ImageButton
+            android:id="@+id/te_preview"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/te_preview"
+            android:src="@drawable/ic_preview"
+            android:tint="?attr/idxText"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/te_save"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/te_save"
+            android:src="@drawable/ic_check"
+            android:tint="?attr/idxAccent" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/te_content"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <EditText
+            android:id="@+id/te_text"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@null"
+            android:gravity="top|start"
+            android:hint="@string/te_hint"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences"
+            android:lineSpacingMultiplier="1.15"
+            android:padding="16dp"
+            android:scrollbars="vertical"
+            android:textColor="?attr/idxText"
+            android:textColorHint="?attr/idxTextSecondary"
+            android:textSize="16sp"
+            android:visibility="invisible" />
+
+        <ProgressBar
+            android:id="@+id/te_progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center" />
+    </FrameLayout>
+
+    <!-- Formatação do Markdown: acima do teclado, só em .md. -->
+    <HorizontalScrollView
+        android:id="@+id/te_format"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/idxToolbar"
+        android:elevation="2dp"
+        android:fillViewport="true"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/te_format_row"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp" />
+    </HorizontalScrollView>
+</LinearLayout>

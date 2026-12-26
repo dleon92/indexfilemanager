@@ -90,8 +90,17 @@ open class DriveSource(ctx: Context) : FileSource {
      */
     override fun shareUri(item: FileItem): Uri {
         DriveOffline.localFile(app, item)?.let { return DriveOffline.shareUri(app, it) }
+        // Já baixado para abrir (cache "drive_open"), igual ao do Drive: usa a cópia, sem rede.
+        openCopy(item)?.let { return FileProvider.getUriForFile(app, app.packageName + ".files", it) }
         StreamService.start(app) // mantém a rede viva enquanto o outro app lê
         return DriveStreamProvider.uriFor(app, item)
+    }
+
+    /** Cópia em cache/drive_open ainda igual à do Drive (mesmo tamanho e não mais antiga). */
+    private fun openCopy(item: FileItem): File? {
+        if (item.size <= 0) return null
+        val f = File(File(File(app.cacheDir, "drive_open"), safe(item.id)), safe(item.name))
+        return f.takeIf { it.isFile && it.length() == item.size && it.lastModified() >= item.modified }
     }
 
     /** Cópia local em cache/drive_open (a mesma usada no modo "baixar e abrir"). */

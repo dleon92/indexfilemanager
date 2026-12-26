@@ -25,14 +25,18 @@ class SettingsHomeFragment : Fragment() {
         }
         // Só o que é do gerenciador de arquivos; os outros apps ficam em "Outros apps".
         val mine = ModuleSettings.categories(ModuleSettings.FILES)
-        for (cat in SettingsCategory.ALL.filter { it.key in mine }) {
+        // "Sobre" é sempre a última, depois de "Outros apps".
+        val cats = SettingsCategory.ALL.filter { it.key in mine }
+        val about = cats.firstOrNull { it.key == "data" }
+        for (cat in cats) {
+            if (cat === about) box.addView(ModuleSettings.otherAppsRow(inflater, box, ModuleSettings.FILES) { activity as? SettingsHost })
             val row = inflater.inflate(R.layout.row_setting, box, false)
             row.findViewById<TextView>(R.id.title).setText(cat.title)
             row.findViewById<TextView>(R.id.summary).setText(cat.summary)
             row.setOnClickListener { open(cat) }
             box.addView(row)
         }
-        box.addView(ModuleSettings.otherAppsRow(inflater, box, ModuleSettings.FILES) { activity as? SettingsHost })
+        if (about == null) box.addView(ModuleSettings.otherAppsRow(inflater, box, ModuleSettings.FILES) { activity as? SettingsHost })
         return ScrollView(ctx).apply { addView(box) }
     }
 

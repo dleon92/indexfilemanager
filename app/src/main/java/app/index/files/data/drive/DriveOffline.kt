@@ -55,8 +55,12 @@ object DriveOffline {
     class Pin(
         val id: String, val rootId: Long, val isDir: Boolean, val name: String, val path: String, val parent: String,
         val mode: Int = MODE_PRIVATE, val dest: String = "", val upload: Boolean = false,
+        /** Pasta protegida onde fica (id da [app.index.files.security.VaultEntry]); "" = fora delas. */
+        val vault: String = "",
     ) {
-        val isPublic get() = mode == MODE_PUBLIC && dest.isNotEmpty()
+        /** Dentro de uma pasta bloqueada: só na pasta privada, sem nome nem caminho no banco. */
+        val isLocked get() = vault.isNotEmpty()
+        val isPublic get() = mode == MODE_PUBLIC && dest.isNotEmpty() && !isLocked
         /** Pasta pública que também envia ao Drive o que for adicionado ou alterado nela. */
         val sendsUp get() = isPublic && upload
     }
@@ -247,11 +251,11 @@ object DriveOffline {
 
     fun pins(ctx: Context): List<Pin> =
         AppDb.get(ctx).readableDatabase.rawQuery(
-            "SELECT id, root_id, is_dir, name, path, parent, mode, dest, upload FROM drive_pins ORDER BY name COLLATE NOCASE", null,
+            "SELECT id, root_id, is_dir, name, path, parent, mode, dest, upload, vault FROM drive_pins ORDER BY name COLLATE NOCASE", null,
         ).use { c ->
             val out = ArrayList<Pin>(c.count)
             while (c.moveToNext()) {
-                out.add(Pin(c.getString(0), c.getLong(1), c.getInt(2) != 0, c.getString(3), c.getString(4), c.getString(5), c.getInt(6), c.getString(7), c.getInt(8) != 0))
+                out.add(Pin(c.getString(0), c.getLong(1), c.getInt(2) != 0, c.getString(3), c.getString(4), c.getString(5), c.getInt(6), c.getString(7), c.getInt(8) != 0, c.getString(9)))
             }
             out
         }
@@ -322,6 +326,7 @@ object DriveOffline {
      * cópias já baixadas são movidas pela sincronização, sem baixar de novo. Fora da main thread.
      */
     fun setDest(ctx: Context, pinId: String, mode: Int, dest: String, upload: Boolean = false) {
+        if (pin(ctx, pinId)?.isLocked == true) return // pasta bloqueada: sempre a privada
         rememberDest(ctx, mode, dest)
         AppDb.get(ctx).writableDatabase.update("drive_pins", ContentValues(3).apply {
             put("mode", mode)
@@ -341,19 +346,25 @@ object DriveOffline {
 
     private fun insertPin(
         ctx: Context, w: SQLiteDatabase, id: String, rootId: Long, isDir: Boolean, name: String, path: String, parent: String,
-        mode: Int, dest: String, upload: Boolean,
+        mode0: Int, dest0: String, upload0: Boolean, vault: String,
     ) {
-        w.insertWithOnConflict("drive_pins", null, ContentValues(10).apply {
+        // Pasta bloqueada: só a pasta privada, e nada que identifique a pasta fica no banco comum.
+        val locked = vault.isNotEmpty()
+        val mode = if (locked) MODE_PRIVATE else mode0
+        val dest = if (locked) "" else dest0
+        val upload = !locked && upload0
+        w.insertWithOnConflict("drive_pins", null, ContentValues(11).apply {
             put("upload", if (isDir && mode == MODE_PUBLIC && dest.isNotEmpty() && upload) 1 else 0)
             put("id", id)
             put("root_id", rootId)
             put("is_dir", if (isDir) 1 else 0)
-            put("name", name)
-            put("path", path)
+            put("name", if (locked) "" else name)
+            put("path", if (locked) "" else path)
             put("parent", parent)
             put("added", System.currentTimeMillis())
             put("mode", if (isDir && mode == MODE_PUBLIC && dest.isNotEmpty()) MODE_PUBLIC else MODE_PRIVATE)
             put("dest", if (isDir && mode == MODE_PUBLIC) dest else "")
+            put("vault", vault)
         }, SQLiteDatabase.CONFLICT_REPLACE)
         if (isDir) rememberDest(ctx, mode, dest)
     }
@@ -365,7 +376,7 @@ object DriveOffline {
      */
     fun pin(
         ctx: Context, rootId: Long, parent: String, parentPath: String, items: List<FileItem>,
-        mode: Int = MODE_PRIVATE, dest: String = "", upload: Boolean = false,
+        mode: Int = MODE_PRIVATE, dest: String = "", upload: Boolean = false, vault: String = "",
     ) {
         val w = AppDb.get(ctx).writableDatabase
         w.beginTransaction()
@@ -373,7 +384,7 @@ object DriveOffline {
             for (it in items) {
                 if (!it.isDir && DriveSource.isGoogleDoc(it)) continue
                 val path = if (it.isDir) listOf(parentPath, it.name).filter { s -> s.isNotEmpty() }.joinToString("/") else parentPath
-                insertPin(ctx, w, it.id, rootId, it.isDir, it.name, path, parent, mode, dest, upload)
+                insertPin(ctx, w, it.id, rootId, it.isDir, it.name, path, parent, mode, dest, upload, vault)
             }
             w.setTransactionSuccessful()
         } finally {
@@ -385,14 +396,14 @@ object DriveOffline {
 
     /** Uma pasta pelo id e pelo caminho dentro da raiz (pastas de leitura do Index Music). */
     fun pinFolder(ctx: Context, rootId: Long, folderId: String, name: String, path: String, mode: Int = MODE_PRIVATE, dest: String = "", upload: Boolean = false) {
-        insertPin(ctx, AppDb.get(ctx).writableDatabase, folderId, rootId, true, name, path, "", mode, dest, upload)
+        insertPin(ctx, AppDb.get(ctx).writableDatabase, folderId, rootId, true, name, path, "", mode, dest, upload, "")
         reload(ctx)
         changed()
     }
 
     /** A pasta raiz inteira (o caminho dos filhos dela é ""). */
-    fun pinRoot(ctx: Context, rootId: Long, folderId: String, name: String, mode: Int = MODE_PRIVATE, dest: String = "", upload: Boolean = false) {
-        insertPin(ctx, AppDb.get(ctx).writableDatabase, folderId, rootId, true, name, "", "", mode, dest, upload)
+    fun pinRoot(ctx: Context, rootId: Long, folderId: String, name: String, mode: Int = MODE_PRIVATE, dest: String = "", upload: Boolean = false, vault: String = "") {
+        insertPin(ctx, AppDb.get(ctx).writableDatabase, folderId, rootId, true, name, "", "", mode, dest, upload, vault)
         reload(ctx)
         changed()
     }
@@ -611,17 +622,28 @@ object DriveOffline {
         val relIds = HashMap<String, HashMap<String, String>>()
         // 1. O que as marcações cobrem hoje no Drive (e a listagem salva, para navegar sem rede).
         // As de dentro primeiro: um arquivo coberto por duas fica com a marcação mais interna.
-        val pinList = pins(ctx).sortedByDescending { if (it.path.isEmpty()) 0 else it.path.count { c -> c == '/' } + 1 }
+        val allPins = pins(ctx)
+        // Pasta bloqueada que deixou de existir (desprotegida ou apagada): a marcação sai, com as cópias.
+        val orphan = allPins.filter { it.isLocked && Vault.entry(ctx, it.vault) == null }.map { it.id }
+        if (orphan.isNotEmpty()) unpin(ctx, orphan)
+        // As de dentro primeiro: as das pastas bloqueadas não guardam caminho e ficam antes (cobrem
+        // só o que está dentro delas; uma de fora que as contenha pula as pastas bloqueadas).
+        val pinList = allPins.filter { it.id !in orphan }
+            .sortedByDescending { if (it.isLocked) Int.MAX_VALUE else if (it.path.isEmpty()) 0 else it.path.count { c -> c == '/' } + 1 }
         for (p in pinList) {
             sig.throwIfCanceled()
             val root = Roots.get(ctx, p.rootId)
-            if (root == null || !root.isDrive || Vault.isHiddenRoot(ctx, root)) continue
+            if (root == null || !root.isDrive) continue
+            // Fora das pastas bloqueadas: nada que esteja dentro delas (nem a própria marcação, se a
+            // pasta foi bloqueada depois de marcada).
+            if (!p.isLocked && (Vault.isHiddenRoot(ctx, root) || Vault.isHidden(ctx, p.rootId, p.id))) continue
             if (p.isDir) {
                 fun walk(id: String, parent: String, path: String, rel: String, depth: Int) {
                     if (depth > 32 || id in dirs) return
                     sig.throwIfCanceled()
                     val items = DriveApi.children(ctx, id)
-                    cache.write(p.rootId, id, path, items)
+                    // Pasta bloqueada: a listagem fica só no índice cifrado dela (feito ao navegar), nunca no cache comum.
+                    if (!p.isLocked) cache.write(p.rootId, id, path, items)
                     dirs[id] = p.id
                     dirParent[id] = parent
                     if (p.sendsUp) relIds.getOrPut(p.id) { HashMap() }[rel.lowercase()] = id
@@ -674,7 +696,7 @@ object DriveOffline {
         val byDir = LinkedHashMap<String, MutableList<Want>>()
         for (w in want.values) {
             if (!w.pin.isPublic) {
-                target[w.item.id] = File(folderFor(ctx, w.item.id), safeName(w.item.name))
+                target[w.item.id] = File(folderFor(ctx, w.item.id), if (w.pin.isLocked) lockedName(w.item) else safeName(w.item.name))
                 continue
             }
             val d = if (w.rel.isEmpty()) File(w.pin.dest) else File(w.pin.dest, w.rel)
@@ -821,7 +843,7 @@ object DriveOffline {
                 val fsig = CancellationSignal()
                 fileSig = fsig
                 currentPin = w.pin.id
-                val entry = Transfers.begin(Transfers.OFFLINE, w.item.name, w.item.size).apply { tag = w.pin.id }
+                val entry = Transfers.begin(Transfers.OFFLINE, if (w.pin.isLocked) "" else w.item.name, w.item.size).apply { tag = w.pin.id }
                 var skip = false
                 try {
                     if (job.from != null) {
@@ -834,7 +856,7 @@ object DriveOffline {
                     // Apareceu no lugar um arquivo que não é do Index: outro nome, sem sobrescrever.
                     val ownBefore = old[w.item.id]?.takeIf { it.size >= 0 }?.path
                     var dest = dest0
-                    if (dest.exists() && dest.path != ownBefore) dest = freeName(dest0.parentFile!!, safeName(w.item.name))
+                    if (dest.exists() && dest.path != ownBefore) dest = freeName(dest0.parentFile!!, if (w.pin.isLocked) lockedName(w.item) else safeName(w.item.name))
                     if (!part.renameTo(dest)) throw java.io.IOException("não foi possível salvar o arquivo")
                     if (job.from != null) {
                         job.from.delete()
@@ -1275,6 +1297,12 @@ object DriveOffline {
             }
         }
         return sb.toString()
+    }
+
+    /** Nome da cópia de um arquivo de pasta bloqueada: só a extensão (o nome real fica no índice cifrado). */
+    private fun lockedName(item: FileItem): String {
+        val ext = item.name.substringAfterLast('.', "").lowercase().filter { it.isLetterOrDigit() }.take(8)
+        return if (ext.isEmpty()) "arquivo" else "arquivo.$ext"
     }
 
     private fun safeName(s: String) = s.replace(Regex("[\\\\/:*?\"<>|\\u0000]"), "_").trim().trimStart('.').take(120).ifEmpty { "arquivo" }

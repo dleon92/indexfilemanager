@@ -1,5 +1,6 @@
 package app.index.files.ui
 
+import app.index.files.security.Vault
 import android.content.Context
 import android.text.format.Formatter
 import android.util.TypedValue
@@ -48,8 +49,18 @@ class DownloadsActivity(private val ctx: Context) : RecyclerView.Adapter<Recycle
     private fun f(b: Long) = Formatter.formatShortFileSize(ctx, b.coerceAtLeast(0))
 
     /** Pastas offline e o andamento delas (do banco). Fora da main thread. */
-    fun loadPins(app: Context): Pair<List<DriveOffline.Pin>, Map<String, DriveOffline.PinStats>> =
-        DriveOffline.pins(app) to DriveOffline.pinStats(app)
+    fun loadPins(app: Context): Pair<List<DriveOffline.Pin>, Map<String, DriveOffline.PinStats>> {
+        // Pastas bloqueadas só aparecem com a seção delas aberta (depois da autenticação).
+        val v = Vault
+        return DriveOffline.pins(app).filter { !it.isLocked || v.gateIsOpen() || v.isOpen(it.vault) } to DriveOffline.pinStats(app)
+    }
+
+    /** Nome da marcação; a de pasta bloqueada não guarda nome: o da pasta protegida, se for ela mesma. */
+    private fun title(p: DriveOffline.Pin): String {
+        if (!p.isLocked) return p.name
+        val e = Vault.entry(ctx, p.vault)
+        return if (e != null && e.folderId == p.id) e.name else ctx.getString(R.string.dl_offline_locked_title)
+    }
 
     fun setPins(p: Pair<List<DriveOffline.Pin>, Map<String, DriveOffline.PinStats>>) {
         pins = p.first
@@ -148,12 +159,12 @@ class DownloadsActivity(private val ctx: Context) : RecyclerView.Adapter<Recycle
         val e = r.entry
         // Entre um arquivo e outro (arquivos pequenos baixam em instantes) segue "baixando".
         val active = e != null || (running && Transfers.tagActive(p.id))
-        h.title.text = p.name
+        h.title.text = title(p)
         val files = s?.files ?: 0
         val have = s?.have ?: 0
         val bytes = s?.bytes ?: 0L
         val haveBytes = (s?.haveBytes ?: 0L) + (e?.done ?: 0L)
-        val kind = ctx.getString(if (p.sendsUp) R.string.dl_offline_folder_sync else if (p.isPublic) R.string.dl_offline_folder_public else if (p.isDir) R.string.dl_offline_folder else R.string.dl_offline_file)
+        val kind = ctx.getString(if (p.isLocked) R.string.dl_offline_folder_locked else if (p.sendsUp) R.string.dl_offline_folder_sync else if (p.isPublic) R.string.dl_offline_folder_public else if (p.isDir) R.string.dl_offline_folder else R.string.dl_offline_file)
         val count = ctx.resources.getQuantityString(R.plurals.dl_offline_files, files, have, files)
         val sizes = if (bytes > 0) ctx.getString(R.string.dl_of, f(haveBytes), f(bytes)) else f(haveBytes)
         val complete = s != null && files > 0 && have >= files
@@ -213,7 +224,7 @@ class DownloadsActivity(private val ctx: Context) : RecyclerView.Adapter<Recycle
         val pm = PopupMenu(ctx, anchor)
         pm.menu.add(0, 1, 0, if (paused) R.string.dl_resume else R.string.dl_pause)
         pm.menu.add(0, 2, 1, R.string.dl_offline_sync)
-        if (p.isDir && ctx is androidx.fragment.app.FragmentActivity) pm.menu.add(0, 4, 2, R.string.dl_offline_where)
+        if (p.isDir && !p.isLocked && ctx is androidx.fragment.app.FragmentActivity) pm.menu.add(0, 4, 2, R.string.dl_offline_where)
         pm.menu.add(0, 3, 3, R.string.dl_offline_unpin)
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
@@ -223,7 +234,7 @@ class DownloadsActivity(private val ctx: Context) : RecyclerView.Adapter<Recycle
                 }
                 4 -> OfflineDest.change(ctx as androidx.fragment.app.FragmentActivity, p.id)
                 3 -> AlertDialog.Builder(ctx)
-                    .setMessage(ctx.getString(R.string.dl_offline_unpin_confirm, p.name))
+                    .setMessage(ctx.getString(R.string.dl_offline_unpin_confirm, title(p)))
                     .setPositiveButton(R.string.dl_offline_unpin) { _, _ ->
                         val app = ctx.applicationContext
                         Bg.run({ DriveOffline.unpin(app, listOf(p.id)) }) {}

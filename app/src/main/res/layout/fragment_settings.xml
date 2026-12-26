@@ -144,6 +144,11 @@
             style="@style/IndexRow"
             android:text="@string/show_hidden" />
 
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/system_picker"
+            style="@style/IndexRow"
+            android:text="@string/system_picker" />
+
         </LinearLayout>
 
         <!-- ===== Gerenciador de arquivos: compartilhar ===== -->
@@ -189,6 +194,14 @@
 
         <include
             android:id="@+id/row_seek_back"
+            layout="@layout/row_setting" />
+
+        <include
+            android:id="@+id/row_video_unlock"
+            layout="@layout/row_setting" />
+
+        <include
+            android:id="@+id/row_video_background"
             layout="@layout/row_setting" />
 
         <include
@@ -589,12 +602,36 @@
             android:tag="header"
             android:text="@string/section_about" />
 
-        <TextView
-            android:id="@+id/about_version"
+        <!-- Créditos: tocar abre "Entrar em contato" (e-mail novo para o desenvolvedor). -->
+        <LinearLayout
+            android:id="@+id/about_credits"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textAppearance="@style/TextAppearance.Index.Body" />
+            android:layout_marginTop="4dp"
+            android:background="?attr/selectableItemBackground"
+            android:orientation="vertical"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/about_app_name"
+                android:textAppearance="@style/TextAppearance.Index.Body"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/about_developer"
+                android:textAppearance="@style/TextAppearance.Index.Body" />
+
+            <TextView
+                android:id="@+id/about_version"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Index.Body" />
+        </LinearLayout>
 
         <include
             android:id="@+id/row_diag"

@@ -13,6 +13,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
@@ -37,13 +38,17 @@ import java.io.File
  */
 class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.KeyTarget {
 
-    private class Session(val item: FileItem, val src: FileSource, val kind: DocKind)
+    private class Session(val item: FileItem, val src: FileSource, val kind: DocKind, val parentId: String?, var edit: Boolean)
 
     private var session: Session? = null
     private var pdf: PdfView? = null
     private var web: WebView? = null
     private var temp: File? = null
     private lateinit var info: TextView
+    private lateinit var findBar: View
+    private lateinit var findText: EditText
+    private lateinit var findCount: TextView
+    private val findDelay = Runnable { runFind() }
     private var gen = 0
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -58,8 +63,14 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
         info = view.findViewById(R.id.doc_info)
         info.text = label(s.kind)
         view.findViewById<View>(R.id.doc_back).setOnClickListener { close() }
-        view.findViewById<View>(R.id.doc_open_with).setOnClickListener { FileOpener.open(this, s.src, s.item, chooser = true) }
-        view.findViewById<View>(R.id.doc_share).setOnClickListener { app.index.files.ui.Share.share(this, listOf(s.item to s.src)) }
+        view.findViewById<View>(R.id.doc_open_with).setOnClickListener { session?.let { FileOpener.open(this, it.src, it.item, chooser = true) } }
+        view.findViewById<View>(R.id.doc_share).setOnClickListener { session?.let { app.index.files.ui.Share.share(this, listOf(it.item to it.src)) } }
+        view.findViewById<View>(R.id.doc_edit).apply {
+            visibility = if (TextEditorFragment.canEdit(s.kind)) View.VISIBLE else View.GONE
+            setOnClickListener { openEditor() }
+        }
+
+        setupFind(view, s)
 
         val top = view.findViewById<View>(R.id.doc_top)
         val content = view.findViewById<View>(R.id.doc_content)
@@ -71,10 +82,35 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
         }
         ViewCompat.requestApplyInsets(view)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = close()
+            override fun handleOnBackPressed() = if (findBar.visibility == View.VISIBLE) closeFind() else close()
         })
         view.requestFocus()
         load(s)
+        // Arquivo de texto recém-criado: direto no editor.
+        if (s.edit) {
+            s.edit = false
+            view.post { openEditor() }
+        }
+    }
+
+    /** Editor de texto por cima do leitor; a cada salvamento, o leitor mostra o texto novo. */
+    private fun openEditor() {
+        val s = session ?: return
+        if (!TextEditorFragment.canEdit(s.kind)) return
+        closeFind()
+        TextEditorFragment.open(requireActivity(), s.item, s.src, s.parentId, s.kind == DocKind.MARKDOWN) { saved ->
+            val cur = session ?: return@open
+            val next = Session(saved, cur.src, cur.kind, cur.parentId, false)
+            session = next
+            val v = view ?: return@open
+            v.findViewById<TextView>(R.id.doc_name).text = saved.name
+            web?.let {
+                (it.parent as? ViewGroup)?.removeView(it)
+                it.destroy()
+            }
+            web = null
+            load(next)
+        }
     }
 
     private fun label(k: DocKind) = when (k) {
@@ -183,6 +219,7 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
         pdf = v
         attach(v)
         info.text = getString(R.string.doc_pages, v.pageCount)
+        if (findBar.visibility == View.VISIBLE) runFind()
     }
 
     /** Pergunta a senha do PDF, com "Lembrar a senha" (cifrada no aparelho). */
@@ -267,6 +304,16 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
         w.webViewClient = object : WebViewClient() {
             // Nenhum link navega (nem para fora): é só leitura.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+            // Busca aberta antes de o documento terminar de carregar: refeita agora.
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (web === view && findBar.visibility == View.VISIBLE) runFind()
+            }
+        }
+        w.setFindListener { active, count, done ->
+            if (done && web === w) findCount.text = if (count == 0) {
+                if (findText.text.isNullOrEmpty()) "" else getString(R.string.doc_find_none)
+            } else getString(R.string.doc_find_pos, active + 1, count)
         }
         // Página HTML de verdade e Word (folha com as cores do documento) em fundo branco; o resto segue o tema.
         val white = session?.kind == DocKind.HTML || session?.kind == DocKind.DOCX || session?.kind == DocKind.DOC
@@ -321,11 +368,113 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
         return ch(16) or ch(8) or ch(0)
     }
 
+    // ---- Busca por palavra ----
+
+    private fun setupFind(view: View, s: Session) {
+        findBar = view.findViewById(R.id.doc_find_bar)
+        findText = view.findViewById(R.id.doc_find_text)
+        findCount = view.findViewById(R.id.doc_find_count)
+        // PDF: a busca de texto do renderizador só existe a partir do Android 15 (ou módulo atualizado).
+        val can = s.kind != DocKind.PDF || PdfPassword.supported()
+        view.findViewById<View>(R.id.doc_find).apply {
+            visibility = if (can) View.VISIBLE else View.GONE
+            setOnClickListener { if (findBar.visibility == View.VISIBLE) closeFind() else openFind() }
+        }
+        view.findViewById<View>(R.id.doc_find_prev).setOnClickListener { findStep(-1) }
+        view.findViewById<View>(R.id.doc_find_next).setOnClickListener { findStep(1) }
+        view.findViewById<View>(R.id.doc_find_close).setOnClickListener { closeFind() }
+        findText.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(t: android.text.Editable?) {
+                findText.removeCallbacks(findDelay)
+                findText.postDelayed(findDelay, 300)
+            }
+        })
+        findText.setOnEditorActionListener { _, _, _ ->
+            findText.removeCallbacks(findDelay)
+            if (findCount.text.isNullOrEmpty()) runFind() else findStep(1)
+            true
+        }
+    }
+
+    private fun canFind() = view?.findViewById<View>(R.id.doc_find)?.visibility == View.VISIBLE
+
+    private fun openFind() {
+        if (!canFind()) return
+        findBar.visibility = View.VISIBLE
+        findText.requestFocus()
+        findText.selectAll()
+        imm()?.showSoftInput(findText, 0)
+        if (!findText.text.isNullOrEmpty()) runFind()
+    }
+
+    private fun closeFind() {
+        findText.removeCallbacks(findDelay)
+        imm()?.hideSoftInputFromWindow(findText.windowToken, 0)
+        findBar.visibility = View.GONE
+        findCount.text = ""
+        web?.clearMatches()
+        pdf?.clearSearch()
+        view?.requestFocus()
+    }
+
+    private fun imm() = context?.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+
+    private fun runFind() {
+        findText.removeCallbacks(findDelay)
+        if (view == null || findBar.visibility != View.VISIBLE) return
+        val q = findText.text?.toString()?.trim().orEmpty()
+        web?.let { w ->
+            if (q.isEmpty()) { w.clearMatches(); findCount.text = "" } else w.findAllAsync(q)
+            return
+        }
+        val p = pdf ?: return
+        if (q.isEmpty()) { p.clearSearch(); findCount.text = ""; return }
+        findCount.setText(R.string.doc_find_searching)
+        p.search(q) { count, done -> if (pdf === p) showPdfCount(p, count, done) }
+    }
+
+    private var pdfDone = true
+
+    private fun showPdfCount(p: PdfView, count: Int, done: Boolean) {
+        pdfDone = done
+        findCount.text = when {
+            count == 0 -> getString(if (done) R.string.doc_find_none else R.string.doc_find_searching)
+            else -> getString(R.string.doc_find_pos, p.current + 1, count) + if (done) "" else "…"
+        }
+    }
+
+    private fun findStep(dir: Int) {
+        if (findBar.visibility != View.VISIBLE) { openFind(); return }
+        web?.let { it.findNext(dir > 0); return }
+        val p = pdf ?: return
+        p.step(dir)
+        if (p.matchCount > 0) showPdfCount(p, p.matchCount, pdfDone)
+    }
+
     // ---- Teclado ----
 
     override fun onKey(e: KeyEvent): Boolean {
+        // Ctrl+F abre a busca; F3 / Ctrl+G vão ao próximo (com Shift, ao anterior).
+        if ((e.isCtrlPressed && e.keyCode == KeyEvent.KEYCODE_F)) { openFind(); return true }
+        // Ctrl+E: editar (textos e Markdown).
+        if (e.isCtrlPressed && e.keyCode == KeyEvent.KEYCODE_E) { openEditor(); return true }
+        if (e.keyCode == KeyEvent.KEYCODE_F3 || (e.isCtrlPressed && e.keyCode == KeyEvent.KEYCODE_G)) {
+            if (canFind()) findStep(if (e.isShiftPressed) -1 else 1)
+            return true
+        }
+        // Digitando na busca: Esc fecha, Enter vai ao próximo; o resto é do campo (Backspace não fecha o leitor).
+        if (findText.hasFocus()) {
+            when (e.keyCode) {
+                KeyEvent.KEYCODE_ESCAPE -> closeFind()
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> findStep(if (e.isShiftPressed) -1 else 1)
+                else -> return false
+            }
+            return true
+        }
         when (e.keyCode) {
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DEL -> if (e.repeatCount == 0) close()
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DEL -> if (e.repeatCount == 0) { if (findBar.visibility == View.VISIBLE) closeFind() else close() }
             KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> { pdf?.pageBy(1) ?: web?.pageDown(false) }
             KeyEvent.KEYCODE_PAGE_UP -> { pdf?.pageBy(-1) ?: web?.pageUp(false) }
             KeyEvent.KEYCODE_MOVE_HOME -> { pdf?.scrollToPosition(0) ?: web?.pageUp(true) }
@@ -367,12 +516,12 @@ class DocViewerFragment : Fragment(R.layout.fragment_doc_viewer), MainActivity.K
         private var pending: Session? = null
 
         /** Abre [item] no leitor; false se o formato não é um dos que ele lê. */
-        fun open(act: FragmentActivity, item: FileItem, src: FileSource): Boolean {
+        fun open(act: FragmentActivity, item: FileItem, src: FileSource, parentId: String? = null, edit: Boolean = false): Boolean {
             val kind = DocKind.of(item) ?: return false
             val fm = act.supportFragmentManager
             if (fm.isStateSaved) return true
             if (fm.findFragmentByTag(TAG) != null) return true
-            pending = Session(item, src, kind)
+            pending = Session(item, src, kind, parentId, edit && TextEditorFragment.canEdit(kind))
             fm.beginTransaction().replace(R.id.viewer_host, DocViewerFragment(), TAG).commit()
             return true
         }

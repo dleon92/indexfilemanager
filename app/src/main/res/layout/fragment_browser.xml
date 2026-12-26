@@ -21,6 +21,8 @@
 
     <include layout="@layout/random_bar" />
 
+    <include layout="@layout/filter_bar" />
+
     <include layout="@layout/preload_bar" />
 
     <FrameLayout

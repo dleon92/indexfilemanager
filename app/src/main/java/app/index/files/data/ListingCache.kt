@@ -201,6 +201,34 @@ class ListingCache(ctx: Context) {
         return out
     }
 
+    /**
+     * Soma dos tamanhos dos arquivos dentro de [folderId], em qualquer nível, só com o que está
+     * indexado (pastas nunca listadas ficam de fora). Mais leve que [filesUnder]: não monta itens.
+     */
+    fun bytesUnder(rootId: Long, folderId: String, skipHidden: Boolean, skipDir: (String) -> Boolean): Long {
+        val rd = db.readableDatabase
+        val root = rootId.toString()
+        var total = 0L
+        val pending = ArrayDeque<String>().apply { add(folderId) }
+        val seen = HashSet<String>()
+        while (true) {
+            val id = pending.removeFirstOrNull() ?: break
+            if (!seen.add(id)) continue
+            rd.rawQuery("SELECT doc_id, name, size, is_dir FROM files WHERE root_id=? AND parent_id=?", arrayOf(root, id)).use { c ->
+                while (c.moveToNext()) {
+                    if (skipHidden && c.getString(1).startsWith('.')) continue
+                    if (c.getInt(3) != 0) {
+                        val dir = c.getString(0)
+                        if (!skipDir(dir)) pending.add(dir)
+                    } else {
+                        total += c.getLong(2).coerceAtLeast(0)
+                    }
+                }
+            }
+        }
+        return total
+    }
+
     /** Quantidade de arquivos (não pastas) indexados numa raiz. */
     fun countFiles(rootId: Long): Int =
         db.readableDatabase.rawQuery(

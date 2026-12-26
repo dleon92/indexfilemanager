@@ -54,6 +54,14 @@
     <string name="sort_desc">Ordem decrescente</string>
     <string name="folders_first">Pastas primeiro</string>
     <string name="sort_use_default">Usar padrão global</string>
+    <string name="filter_by_type">Filtrar por tipo…</string>
+    <string name="filter_title">Mostrar só estes tipos</string>
+    <string name="filter_apply">Filtrar</string>
+    <string name="filter_change">Mudar</string>
+    <string name="filter_clear">Limpar</string>
+    <string name="filter_no_ext">Sem extensão</string>
+    <string name="filter_none_files">Nenhum arquivo nesta pasta para filtrar.</string>
+    <string name="filter_showing">Só %1$s</string>
 
     <!-- Índice e pesquisa -->
     <string name="search">Pesquisar</string>
@@ -104,7 +112,13 @@
     <string name="section_preload">Pré-carga de miniaturas</string>
     <string name="section_data">Dados do app</string>
     <string name="section_about">Sobre</string>
-    <string name="about_version">Index %1$s</string>
+    <string name="about_version">Versão %1$s</string>
+    <string name="about_app_name" translatable="false">Index File Manager</string>
+    <string name="about_developer">Desenvolvido por Jivago Delleon Göergen</string>
+    <string name="about_contact">Entrar em contato</string>
+    <string name="about_contact_email" translatable="false">j.delleon.g@gmail.com</string>
+    <string name="about_contact_subject">Index File Manager %1$s</string>
+    <string name="about_no_email_app">Nenhum app de e-mail no aparelho.</string>
     <string name="sub_display">Exibição</string>
     <string name="sub_sort">Ordenação padrão</string>
     <string name="sub_files">Arquivos</string>
@@ -135,16 +149,60 @@
     <string name="scan_page">página %1$d</string>
     <string name="internal_player">Abrir vídeos no player do Index</string>
     <string name="seek_forward_title">Dois toques à direita avançam</string>
+    <string name="remote_rewind">Voltar</string>
+    <string name="remote_forward">Avançar</string>
+    <string name="remote_play_pause">Tocar ou pausar</string>
+    <string name="remote_playlist">Lista de reprodução</string>
+    <string name="remote_vol_down">Diminuir o volume da TV</string>
+    <string name="remote_vol_up">Aumentar o volume da TV</string>
+    <string name="remote_no_volume">Esta TV não aceita volume pela rede: use o controle dela.</string>
+    <string name="remote_no_audio">A TV não informa trilhas de áudio para este vídeo.</string>
+    <string name="remote_no_subs">Nenhuma legenda ao lado do vídeo (SRT ou VTT com o mesmo nome).</string>
+    <string name="remote_subs_dlna">Pelo DLNA só TVs Samsung mostram legenda; trocar recomeça o vídeo no mesmo ponto.</string>
+    <string name="remote_list_empty">Sem outros vídeos na pasta.</string>
+    <string name="cast_title">Projetar na TV</string>
+    <string name="cast_searching">Procurando TVs e Chromecasts na rede…</string>
+    <string name="cast_pick">Toque no aparelho para projetar.</string>
+    <string name="cast_none">Nada encontrado. A TV precisa estar ligada e na mesma rede Wi-Fi.</string>
+    <string name="cast_none_no_gms">Nada encontrado. Sem o Google Play services só aparecem TVs DLNA, ligadas e na mesma rede Wi-Fi.</string>
+    <string name="cast_search_again">Procurar de novo</string>
+    <string name="cast_kind_cast">Chromecast</string>
+    <string name="cast_kind_dlna">TV (DLNA)</string>
+    <string name="cast_no_network">Sem rede local: conecte o aparelho ao Wi-Fi da TV.</string>
+    <string name="cast_connecting">Conectando a %1$s…</string>
+    <string name="cast_playing_on">Projetando em %1$s</string>
+    <string name="cast_stop">Parar de projetar</string>
+    <string name="cast_stop_msg">O vídeo volta para este aparelho, no mesmo ponto.</string>
+    <string name="cast_connect_failed">Não foi possível conectar à TV.</string>
+    <string name="cast_load_failed">A TV não conseguiu abrir este vídeo (formato não suportado por ela?).</string>
+    <string name="cast_lost">A conexão com a TV caiu.</string>
+    <string name="cast_lan_denied">Sem a permissão de rede local não dá para achar a TV.</string>
+    <string name="cast_notif_title">Projetando vídeo na TV</string>
+    <string name="cast_notif_text">Mantém a conexão enquanto a TV lê o vídeo.</string>
+    <string name="video_lock">Bloquear o player</string>
+    <string name="video_locked">Bloqueado: segure a tela para desbloquear</string>
+    <string name="video_unlock_hold">Segure a tela para desbloquear</string>
+    <string name="video_paused">Pausado</string>
+    <string name="video_resumed">Reproduzindo</string>
+    <string name="video_next">Próximo vídeo</string>
+    <string name="video_prev">Vídeo anterior</string>
+    <string name="video_no_next">Último vídeo da pasta</string>
+    <string name="video_no_prev">Primeiro vídeo da pasta</string>
+    <string name="video_unlocked">Desbloqueado</string>
+    <string name="video_unlock_time_title">Tempo segurando a tela para desbloquear o player</string>
     <string name="seek_back_title">Dois toques à esquerda voltam</string>
     <string name="seconds_n">%d segundos</string>
     <string name="video_audio_track">Trilha de áudio</string>
     <string name="video_subtitle_track">Legenda</string>
-    <string name="video_thumb_set">Usar este quadro como miniatura (segure para voltar à automática)</string>
+    <string name="video_thumb_set">Usar este quadro como miniatura</string>
     <string name="video_thumb_saved">Miniatura do vídeo trocada por este quadro.</string>
     <string name="video_thumb_failed">Não foi possível copiar este quadro.</string>
     <string name="video_thumb_hint">Toque para usar o quadro atual como miniatura deste vídeo.</string>
     <string name="video_thumb_reset_q">Voltar à miniatura automática deste vídeo?</string>
     <string name="video_thumb_reset">Voltar à automática</string>
+    <string name="video_thumb_reset_menu">Voltar à miniatura automática</string>
+    <string name="video_edit_menu">Editar</string>
+    <string name="video_tracks">Áudio e legenda</string>
     <string name="video_thumb_reset_done">Miniatura automática de volta.</string>
     <string name="section_subtitles">Legendas</string>
     <string name="subs_key_title">Chave do OpenSubtitles</string>
@@ -214,6 +272,72 @@ Depois é só segurar um vídeo numa pasta e escolher <b>Buscar legenda</b>. A b
     <!-- Leitor de documentos -->
     <string name="doc_page">Página %1$d de %2$d</string>
     <string name="doc_pages">PDF · %1$d páginas</string>
+    <string name="dl_offline_folder_locked">Pasta bloqueada (só no Index)</string>
+    <string name="dl_offline_locked_title">Item de pasta bloqueada</string>
+    <string name="apk_title">Instalar app</string>
+    <string name="apk_preparing">Preparando o APK…</string>
+    <string name="apk_version">Versão %1$s</string>
+    <string name="apk_new">Este app ainda não está instalado.</string>
+    <string name="apk_upgrade">Atualização: a versão instalada é a %1$s.</string>
+    <string name="apk_same">Mesma versão que já está instalada (reinstalar).</string>
+    <string name="apk_older">Versão mais antiga que a instalada (%1$s). O Android pode recusar.</string>
+    <string name="apk_install">Instalar</string>
+    <string name="apk_update">Atualizar</string>
+    <string name="apk_installing">Instalando…</string>
+    <string name="apk_done">App instalado.</string>
+    <string name="apk_aborted">Instalação cancelada.</string>
+    <string name="apk_failed">Não foi possível instalar o app.</string>
+    <string name="apk_conflict">Já existe um app com esse nome assinado por outro desenvolvedor. Desinstale o atual para instalar este.</string>
+    <string name="apk_incompatible">Este app não é compatível com este aparelho.</string>
+    <string name="apk_storage">Sem espaço suficiente para instalar.</string>
+    <string name="apk_blocked">O Android bloqueou esta instalação.</string>
+    <string name="apk_invalid">APK inválido ou corrompido (ou parte de um pacote dividido).</string>
+    <string name="apk_read_failed">Não foi possível ler o APK.</string>
+    <string name="apk_unknown_title">Permitir instalar apps</string>
+    <string name="apk_unknown_msg">Para instalar apps, o Android pede que você libere “Instalar apps desconhecidos” para o Index. Ligue a opção na tela que vai abrir, volte e toque em Instalar de novo.</string>
+    <string name="apk_unknown_open">Abrir configurações</string>
+    <string name="doc_find">Pesquisar no documento</string>
+    <string name="doc_edit">Editar texto</string>
+    <string name="te_undo">Desfazer</string>
+    <string name="te_redo">Refazer</string>
+    <string name="te_preview">Pré-visualizar</string>
+    <string name="te_save">Salvar</string>
+    <string name="te_fmt_bold">Negrito</string>
+    <string name="te_fmt_italic">Itálico</string>
+    <string name="te_fmt_strike">Riscado</string>
+    <string name="te_fmt_heading">Título (toque de novo para mudar o nível)</string>
+    <string name="te_fmt_bullet">Lista</string>
+    <string name="te_fmt_numbered">Lista numerada</string>
+    <string name="te_fmt_task">Tarefa</string>
+    <string name="te_fmt_quote">Citação</string>
+    <string name="te_fmt_code">Código</string>
+    <string name="te_fmt_rule">Linha divisória</string>
+    <string name="te_hint">Escreva aqui…</string>
+    <string name="te_kind_text">Texto</string>
+    <string name="te_kind_md">Markdown</string>
+    <string name="te_kind_preview">Markdown · pré-visualização</string>
+    <string name="te_unsaved">não salvo</string>
+    <string name="te_saving">Salvando…</string>
+    <string name="te_saved">Salvo</string>
+    <string name="te_save_failed">Não foi possível salvar: %1$s</string>
+    <string name="te_read_only">Este arquivo veio de outro app, que não deixou o Index alterá-lo.</string>
+    <string name="te_too_big">Arquivo grande demais para editar (até %1$s).</string>
+    <string name="te_load_failed">Não foi possível abrir o texto.</string>
+    <string name="te_discard_title">Sair sem salvar?</string>
+    <string name="te_discard_msg">As alterações feitas no texto serão perdidas.</string>
+    <string name="te_discard">Descartar</string>
+    <string name="te_keep">Continuar editando</string>
+    <string name="te_utf8_note">Alguns caracteres não cabem na codificação antiga do arquivo; ele foi salvo em UTF-8.</string>
+    <string name="new_text_file">Arquivo de texto (.txt)</string>
+    <string name="new_md_file">Nota Markdown (.md)</string>
+    <string name="new_text_name">Novo texto</string>
+    <string name="new_md_name">Nova nota</string>
+    <string name="doc_find_hint">Pesquisar palavra</string>
+    <string name="doc_find_prev">Resultado anterior</string>
+    <string name="doc_find_next">Próximo resultado</string>
+    <string name="doc_find_none">Nenhum</string>
+    <string name="doc_find_searching">Buscando…</string>
+    <string name="doc_find_pos">%1$d de %2$d</string>
     <string name="doc_empty">Documento vazio.</string>
     <string name="doc_password">Documento protegido por senha. Use “Abrir com…” para abrir em outro app.</string>
     <string name="doc_password_old">PDF protegido por senha. Abrir com senha exige o Android 15 ou mais novo; use “Abrir com…” para abrir em outro app.</string>
@@ -224,6 +348,10 @@ Depois é só segurar um vídeo numa pasta e escolher <b>Buscar legenda</b>. A b
     <string name="prop_size">Tamanho: %1$s (%2$s bytes)</string>
     <string name="prop_modified">Modificado: %s</string>
     <string name="prop_where">Local: %s</string>
+    <plurals name="folder_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d itens</item>
+    </plurals>
     <plurals name="prop_items">
         <item quantity="one">Contém: %d item</item>
         <item quantity="other">Contém: %d itens</item>
@@ -366,6 +494,9 @@ Depois é só segurar um vídeo numa pasta e escolher <b>Buscar legenda</b>. A b
     <string name="ve_silence_keep">Só separar</string>
     <string name="ve_full">Prévia em tela cheia</string>
     <string name="ve_full_exit">Sair da tela cheia</string>
+    <string name="ve_full_edit">Tela cheia de edição</string>
+    <string name="ve_full_timeline">Mostrar ou esconder a linha do tempo</string>
+    <string name="ve_full_tools">Mostrar ou esconder as ferramentas</string>
     <string name="ve_full_hold">segurar</string>
     <string name="ve_full_back10">2 toques: −10 s</string>
     <string name="ve_full_fwd10">2 toques: +10 s</string>
@@ -382,6 +513,7 @@ Depois é só segurar um vídeo numa pasta e escolher <b>Buscar legenda</b>. A b
         <item>Delete|Apagar ou restaurar o trecho</item>
         <item>+ −|Aproximar / afastar a linha do tempo</item>
         <item>F|Prévia em tela cheia (Esc ou F sai)</item>
+        <item>E|Tela cheia de edição (Esc ou E sai)</item>
         <item>M|Som da prévia ligado / desligado</item>
         <item>I|Informações do vídeo</item>
         <item>Ctrl+Z|Desfazer</item>
@@ -870,6 +1002,16 @@ Depois é só segurar um vídeo numa pasta e escolher <b>Buscar legenda</b>. A b
     <string name="new_folder">Nova pasta</string>
     <string name="upload_files">Enviar arquivos para cá</string>
     <string name="paste_here">Colar aqui</string>
+    <string name="copy_to">Copiar para…</string>
+    <string name="move_to">Mover para…</string>
+    <string name="copy_to_title">Copiar para</string>
+    <string name="move_to_title">Mover para</string>
+    <string name="copy_here">Copiar aqui</string>
+    <string name="move_here">Mover aqui</string>
+    <string name="protected_empty_dest">Nenhuma pasta bloqueada.</string>
+    <string name="dest_pick_hint">Escolha uma pasta</string>
+    <string name="dest_no_folders">Nenhuma pasta do Index onde dê para gravar.</string>
+    <string name="dest_no_subfolders">Sem subpastas. Toque em Nova pasta para criar uma aqui.</string>
     <string name="shortcut_recent">Recentes</string>
     <string name="shortcut_recent_long">Arquivos recentes</string>
     <string name="shortcut_scan">Digitalizar</string>
@@ -909,8 +1051,8 @@ Depois é só segurar um vídeo numa pasta e escolher <b>Buscar legenda</b>. A b
     <string name="cat_security_sum">Bloqueio do app e pastas bloqueadas</string>
     <string name="cat_protected_sum">Pastas escondidas, abertas com a digital ou o bloqueio do celular</string>
     <string name="cat_web_sum">Acesso aos arquivos pelo navegador do computador</string>
-    <string name="cat_data">Dados e sobre</string>
-    <string name="cat_data_sum">Restaurar o app e versão</string>
+    <string name="cat_data">Sobre</string>
+    <string name="cat_data_sum">Versão, contato, diagnóstico e restaurar o app</string>
     <string name="web_channel">IndexWeb</string>
     <string name="web_notif_title">IndexWeb ligado</string>
     <string name="web_turn_on">Ligar</string>
@@ -968,6 +1110,7 @@ Depois é só segurar um vídeo numa pasta e escolher <b>Buscar legenda</b>. A b
     <string name="delete_drive_msg">Os itens vão para a lixeira do Google Drive (recuperáveis por 30 dias).</string>
     <string name="clip_hint">Abra a pasta de destino e toque em \"Colar aqui\".</string>
     <string name="op_creating">Criando pasta…</string>
+    <string name="op_creating_file">Criando arquivo…</string>
     <string name="op_renaming">Renomeando…</string>
     <string name="op_deleting">Apagando…</string>
     <string name="op_copying">Copiando…</string>
@@ -1682,4 +1825,34 @@ Toque em + para baixar um link, magnet ou .torrent.</string>
     <string name="secret_cam_pin_sum">Adiciona o atalho \"Câmera\" (ícone comum, sem a marca do Index)</string>
     <string name="secret_cam_on">Ligado</string>
     <string name="secret_cam_off">Desligado</string>
+    <!-- Vídeo em segundo plano -->
+    <string name="video_bg_channel">Vídeo em segundo plano</string>
+    <string name="video_bg_title">Index Cinema</string>
+    <string name="video_bg_playing">Vídeo tocando</string>
+    <string name="video_bg_paused">Vídeo pausado</string>
+    <string name="video_bg_pause">Pausar</string>
+    <string name="video_bg_resume">Continuar</string>
+    <string name="video_bg_close">Parar</string>
+    <string name="video_bg_setting">Ao minimizar ou desligar a tela</string>
+    <string name="video_bg_setting_on">Continuar tocando</string>
+    <string name="video_bg_setting_off">Pausar o vídeo</string>
+    <string name="video_brightness">☀ Brilho %1$d%%</string>
+    <string name="video_volume">🔊 Volume %1$d%%</string>
+
+    <!-- Index no seletor de arquivos do Android e escolha de arquivos por outros apps -->
+    <string name="system_picker">Aparecer no seletor de arquivos do Android</string>
+    <string name="docs_root_summary">Pastas do aparelho e do Drive</string>
+    <string name="docs_list_failed">Não foi possível abrir esta pasta. Confira a conexão.</string>
+    <string name="pick_file_title">Escolher arquivo</string>
+    <string name="pick_files_title">Escolher arquivos</string>
+    <string name="pick_hint">Pastas do Index</string>
+    <string name="pick_none_here">Nenhum arquivo do tipo pedido nesta pasta</string>
+    <string name="pick_retry">Tentar de novo</string>
+    <string name="pick_locked">O Index está bloqueado</string>
+    <string name="pick_unlock">Desbloquear</string>
+    <plurals name="pick_use">
+        <item quantity="one">Usar %1$d arquivo</item>
+        <item quantity="many">Usar %1$d arquivos</item>
+        <item quantity="other">Usar %1$d arquivos</item>
+    </plurals>
 </resources>

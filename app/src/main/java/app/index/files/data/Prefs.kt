@@ -64,12 +64,20 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         }
         set(v) = sp.edit().putInt("thumb_dp", v).remove("grid_columns").apply()
 
+    // Padrão: data de modificação, mais recentes primeiro. Quem já usava o app passa uma vez para
+    // esse padrão (pedido em 12/12/2026); depois vale o que escolher nas configurações.
+    init {
+        if (!sp.getBoolean("sort_default_date", false)) {
+            sp.edit().putInt("sort_by", SortSpec.DATE).putBoolean("sort_asc", false).putBoolean("sort_default_date", true).apply()
+        }
+    }
+
     var sortBy: Int
-        get() = sp.getInt("sort_by", SortSpec.NAME)
+        get() = sp.getInt("sort_by", SortSpec.DATE)
         set(v) = sp.edit().putInt("sort_by", v).apply()
 
     var sortAsc: Boolean
-        get() = sp.getBoolean("sort_asc", true)
+        get() = sp.getBoolean("sort_asc", false)
         set(v) = sp.edit().putBoolean("sort_asc", v).apply()
 
     var foldersFirst: Boolean
@@ -79,6 +87,11 @@ class Prefs private constructor(private val sp: SharedPreferences) {
     var showHidden: Boolean
         get() = sp.getBoolean("show_hidden", false)
         set(v) = sp.edit().putBoolean("show_hidden", v).apply()
+
+    /** O Index aparece como local no seletor de arquivos do Android ([IndexDocs]). */
+    var systemPicker: Boolean
+        get() = sp.getBoolean("system_picker", true)
+        set(v) = sp.edit().putBoolean("system_picker", v).apply()
 
     /** Limite do cache de thumbs em MB; 0 = ilimitado. */
     var thumbLimitMb: Int
@@ -195,6 +208,16 @@ class Prefs private constructor(private val sp: SharedPreferences) {
     var seekBackSec: Int
         get() = sp.getInt("seek_back", 10)
         set(v) = sp.edit().putInt("seek_back", v).apply()
+
+    /** Segundos segurando o cadeado para desbloquear o player bloqueado. */
+    var videoUnlockSec: Int
+        get() = sp.getInt("video_unlock_sec", 5)
+        set(v) = sp.edit().putInt("video_unlock_sec", v).apply()
+
+    /** Vídeo continua tocando com o app minimizado ou a tela desligada (falso: pausa ao sair da tela). */
+    var videoBackground: Boolean
+        get() = sp.getBoolean("video_background", true)
+        set(v) = sp.edit().putBoolean("video_background", v).apply()
 
     /** PDFs, Office, LibreOffice e textos no leitor do app (falso: app externo, como antes). */
     var internalDocs: Boolean

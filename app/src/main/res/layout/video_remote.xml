@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Projetando: o aparelho vira controle remoto. Fundo preto puro (AMOLED apaga esses pixels) e
+     vetores em cinza discreto, para gastar o mínimo de energia. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/video_remote"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000"
+    android:clickable="true"
+    android:focusable="false"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:id="@+id/remote_body"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp">
+
+        <TextView
+            android:id="@+id/remote_device"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawablePadding="8dp"
+            android:gravity="center"
+            android:textColor="#FF6E6E6E"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/remote_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="middle"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textColor="#FF4A4A4A"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/remote_prev"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/video_prev"
+                android:src="@drawable/ic_skip_prev" />
+
+            <ImageButton
+                android:id="@+id/remote_rew"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/remote_rewind"
+                android:src="@drawable/ic_fast_rewind" />
+
+            <ImageButton
+                android:id="@+id/remote_play"
+                style="@style/RemoteButton"
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@string/remote_play_pause"
+                android:padding="16dp"
+                android:src="@drawable/ic_pause" />
+
+            <ImageButton
+                android:id="@+id/remote_fwd"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/remote_forward"
+                android:src="@drawable/ic_fast_forward" />
+
+            <ImageButton
+                android:id="@+id/remote_next"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/video_next"
+                android:src="@drawable/ic_skip_next" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/remote_seek"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="32dp"
+            android:max="1000"
+            android:progressBackgroundTint="#FF262626"
+            android:progressTint="#FF5A5A5A"
+            android:thumbTint="#FF6E6E6E" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:id="@+id/remote_pos"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFeatureSettings="tnum"
+                android:textColor="#FF5A5A5A"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/remote_dur"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:textColor="#FF5A5A5A"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/remote_list"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/remote_playlist"
+                android:src="@drawable/ic_view_list" />
+
+            <ImageButton
+                android:id="@+id/remote_subs"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/video_subtitle_track"
+                android:src="@drawable/ic_subtitles" />
+
+            <ImageButton
+                android:id="@+id/remote_audio"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/video_audio_track"
+                android:src="@drawable/ic_audio_track" />
+
+            <ImageButton
+                android:id="@+id/remote_vol_down"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/remote_vol_down"
+                android:src="@drawable/ic_volume_down" />
+
+            <ImageButton
+                android:id="@+id/remote_vol_up"
+                style="@style/RemoteButton"
+                android:contentDescription="@string/remote_vol_up"
+                android:src="@drawable/ic_volume_up" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/remote_stop"
+            style="@style/RemoteButton"
+            android:layout_marginTop="24dp"
+            android:contentDescription="@string/cast_stop"
+            android:src="@drawable/ic_cast_off" />
+    </LinearLayout>
+</FrameLayout>

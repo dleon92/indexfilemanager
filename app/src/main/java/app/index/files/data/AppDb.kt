@@ -16,7 +16,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * v7: "Manter offline" do Drive (marcações e cópias locais).
  * v8: gênero das músicas e playlists automáticas por gênero.
  */
-class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db", null, 16) {
+class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db", null, 17) {
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -54,6 +54,7 @@ class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db"
         createV14(db)
         createV15(db)
         createV16(db)
+        createV17(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -72,6 +73,7 @@ class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db"
         if (oldVersion < 14) createV14(db)
         if (oldVersion < 15) createV15(db)
         if (oldVersion < 16) createV16(db)
+        if (oldVersion < 17) createV17(db)
     }
 
     /**
@@ -199,6 +201,11 @@ class AppDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "index.db"
      */
     private fun createV16(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE drive_pins ADD COLUMN upload INTEGER NOT NULL DEFAULT 0")
+    }
+
+    /** v17: marcação offline dentro de uma pasta bloqueada (id da pasta protegida; sem nome nem caminho). */
+    private fun createV17(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE drive_pins ADD COLUMN vault TEXT NOT NULL DEFAULT ''")
     }
 
     private fun createV13(db: SQLiteDatabase) {

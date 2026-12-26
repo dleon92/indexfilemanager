@@ -458,3 +458,42 @@ Pendências (guardadas em 18/11/2026 para fazer depois):
   bracketing; nova dependência camera-extensions (justificar no README). Talvez depois juntar no
   Index Photo (HDR do bracketing, empilhamento). O usuário vai testar a câmera atual antes de
   decidir. Não fazer agora.
+- Colar numa "janela" (milestone futura, pedida em 10/12/2026): ao copiar ou recortar, abre por
+  cima uma nova janela do Index, um pouco deslocada para baixo (para ficar claro que é outra janela).
+  Nela o usuário navega até a pasta de destino e escolhe colar ali. Tocar fora da janela cancela e
+  volta à pasta de origem. Ao escolher, a janela fecha, a tela volta à pasta de origem e mostra o
+  progresso da cópia/movimentação. Substituiria o fluxo atual de copiar/recortar + navegar + colar
+  (e talvez o seletor de destino DestPicker usado em pesquisa e sorteio). Não fazer agora.
+- Projetar na TV: FEITO em 12/12/2026 (pós-v0.33.0): Chromecast (play-services-cast-framework
+  22.1.0, receptor padrão, sem notificação do SDK) e DLNA próprio (SSDP + SOAP AVTransport), lista
+  única; servidor HTTP local com token e Range (ui/video/cast/CastServer.kt); controles do player
+  mandam na TV; legenda ao lado do vídeo (VTT no Cast, SRT só Samsung DLNA). Sem permissão nova.
+  Projetando, o aparelho vira controle remoto (video_remote.xml): preto puro, vetores cinza, brilho
+  mínimo e tela acesa; lista de reprodução da pasta, legenda, trilha de áudio (se a TV informar),
+  volume da TV (também pelos botões do aparelho) e parar.
+- Editor de texto .txt/.md: FEITO em 15/12/2026 (pós-v0.33.0): ui/doc/TextEditorFragment.kt (por cima do leitor; botão lápis/Ctrl+E), FileOps.createFile + menu Novo → Arquivo de texto / Nota Markdown; UriSource.overwrite só com permissão de escrita.
+- Vídeo em segundo plano: FEITO em 12/12/2026 (pós-v0.33.0): ui/video/VideoBgService.kt; fora da tela
+  desliga a faixa de imagem; notificação sem nome; Configurações → Vídeo para voltar a pausar.
+- Vídeo em janela flutuante (PiP) (milestone futura, 12/12/2026): fica para depois; não fazer até pedir.
+- Bloquear o player de vídeo: FEITO em 12/12/2026 (pós-v0.33.0): cadeado embaixo da linha do tempo;
+  bloqueado só toca (sem controles, gestos, teclas além do volume, Voltar), mas dois toques pausam;
+  tocar mostra o cadeado âmbar pequeno no canto girando como moeda; segurar em qualquer lugar até o
+  anel dar a volta desbloqueia (ui/video/LockRing.kt). Tempo em Configurações > Vídeo, padrão 5 s
+  (Prefs.videoUnlockSec). Deslizar para os lados troca para o vídeo anterior/próximo da pasta.
+- Drive offline em pastas bloqueadas: FEITO em 11/12/2026 (pós-v0.33.0): só pasta privada, marcação
+  sem nome (coluna vault, banco v17), listagem só no VaultIndex, cópias "arquivo.<ext>", sem nomes no
+  progresso; no gerenciador de downloads só com a seção bloqueada aberta.
+- Instalar APK: FEITO em 10/12/2026 (ui/ApkInstaller.kt, pós-v0.33.0; .apks/.xapk ainda não).
+  Pedido original: tocar num .apk no Index (pasta local, Drive,
+  pesquisa, downloads) mostra nome, ícone, versão e tamanho do app, e se é instalação nova ou
+  atualização, com botão Instalar (PackageInstaller do Android; o sistema pede a confirmação final).
+  Exige a nova permissão REQUEST_INSTALL_PACKAGES ("instalar apps desconhecidos", liberada pelo
+  usuário nas configurações do Android) — permissão nova, precisa de aprovação. Drive: baixar para
+  temporário antes. Talvez .apks/.xapk (vários APKs) depois. Não fazer agora.
+- Modo de exibição pelo menu (milestone futura, pedida em 10/12/2026): no menu ⋮ da pasta, opção
+  "Exibição" para trocar entre miniaturas extragrandes, grandes, médias, pequenas, lista e detalhes
+  (os mesmos 6 modos de Ctrl+Shift+1…6 e da pinça, zoom.setMode(VIEW_MODES[...]) no
+  BrowserFragment), com o atual marcado. Para aparelhos sem multitoque (centrais multimídia, telas
+  de toque simples), onde a pinça não funciona. Não fazer agora.
+
+Index no seletor do Android: FEITO (sem teste em aparelho) - data/IndexDocs.kt (DocumentsProvider .documents) e ui/PickFileActivity.kt (GET_CONTENT); pastas bloqueadas fora, Drive so leitura, pede o bloqueio do app.

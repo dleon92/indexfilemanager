@@ -229,6 +229,10 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         view.findViewById<View>(R.id.random_again).setOnClickListener { drawAgain() }
         view.findViewById<View>(R.id.random_full).setOnClickListener { exitRandom() }
         preloadBar = view.findViewById(R.id.preload_bar)
+        filterBar = view.findViewById(R.id.filter_bar)
+        view.findViewById<View>(R.id.filter_change).setOnClickListener { chooseTypeFilter() }
+        view.findViewById<View>(R.id.filter_clear).setOnClickListener { setTypeFilter(null) }
+        adapter.dirStats = ::dirStats
         adapter.isSelected = { selecting && it.id in selected }
         adapter.isOffline = { root?.isDrive == true && app.index.files.data.drive.DriveOffline.isMarked(ctx, it.id) }
         adapter.isOfflinePartial = { app.index.files.data.drive.DriveOffline.isPartial(ctx, it.id) }
@@ -458,6 +462,68 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
 
     private class Cached(val items: List<FileItem>?, val spec: SortSpec, val custom: Boolean)
 
+    // ---- Filtro por tipo ----
+
+    /** Extensões mostradas (minúsculas; "" = sem extensão); null = sem filtro. */
+    @Volatile private var typeFilter: Set<String>? = null
+    private var filterFolder: String? = null
+    private lateinit var filterBar: View
+
+    /** Lista os tipos de arquivo da pasta (com quantos de cada) e deixa marcar quais mostrar. */
+    private fun chooseTypeFilter() {
+        val r = root ?: return
+        val folder = ids.lastOrNull() ?: return
+        val app = requireContext().applicationContext
+        val v = vault
+        val hidden = prefs.showHidden
+        Bg.run({
+            val all = (if (v != null) VaultIndex.read(app, v, folder) else ListingCache(app).read(r.id, folder)) ?: emptyList()
+            all.filter { !it.isDir && (hidden || !it.name.startsWith('.')) }
+                .groupingBy { it.ext }.eachCount()
+                .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        }) { res ->
+            if (view == null) return@run
+            val types = res.getOrNull().orEmpty()
+            if (types.isEmpty()) {
+                android.widget.Toast.makeText(app, R.string.filter_none_files, android.widget.Toast.LENGTH_SHORT).show()
+                return@run
+            }
+            val cur = typeFilter
+            val checked = BooleanArray(types.size) { cur?.contains(types[it].key) == true }
+            val labels = types.map { "${extLabel(it.key)}  (${it.value})" }.toTypedArray()
+            androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.filter_title)
+                .setMultiChoiceItems(labels, checked) { _, i, on -> checked[i] = on }
+                .setPositiveButton(R.string.filter_apply) { _, _ ->
+                    val pick = types.filterIndexed { i, _ -> checked[i] }.map { it.key }.toSet()
+                    filterFolder = folder
+                    setTypeFilter(pick.ifEmpty { null })
+                }
+                .setNeutralButton(R.string.filter_clear) { _, _ -> setTypeFilter(null) }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+    }
+
+    private fun extLabel(ext: String) = if (ext.isEmpty()) getString(R.string.filter_no_ext) else ext.uppercase()
+
+    private fun setTypeFilter(types: Set<String>?) {
+        typeFilter = types
+        if (types == null) filterFolder = null
+        renderFilterBar()
+        load(lm.onSaveInstanceState().takeIf { types == null })
+    }
+
+    private fun renderFilterBar() {
+        if (!::filterBar.isInitialized) return
+        val t = typeFilter
+        filterBar.visibility = if (t == null) View.GONE else View.VISIBLE
+        if (t != null) {
+            filterBar.findViewById<TextView>(R.id.filter_text).text =
+                getString(R.string.filter_showing, t.sorted().joinToString(", ") { extLabel(it) })
+        }
+    }
+
     private class Fresh(val items: List<FileItem>, val all: List<FileItem>, val diff: DiffUtil.DiffResult?, val changed: Boolean)
 
     /** A cópia salva do Drive está em dia (registro de mudanças): nada a consultar. */
@@ -466,7 +532,9 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
     private fun visible(all: List<FileItem>, showHidden: Boolean, s: SortSpec): List<FileItem> {
         val ctx = context?.applicationContext
         val rootId = root?.id ?: -1L
+        val types = typeFilter
         val src = all.filter {
+            (types == null || (!it.isDir && it.ext in types)) &&
             (showHidden || !it.name.startsWith('.')) &&
                 // Pastas protegidas: nunca aparecem na listagem (nem dentro de outra protegida).
                 !(it.isDir && ctx != null && Vault.isHidden(ctx, rootId, it.id))
@@ -485,6 +553,12 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         val g = ++gen
         sortGen++
         val folder = ids.last()
+        // Filtro por tipo vale só para a pasta em que foi escolhido.
+        if (typeFilter != null && filterFolder != folder) {
+            typeFilter = null
+            filterFolder = null
+            renderFilterBar()
+        }
         val key = r.folderKey(folder)
         val showHidden = prefs.showHidden
         val def = defaultSpec()
@@ -694,6 +768,27 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         requireActivity().invalidateOptionsMenu()
     }
 
+    /**
+     * Itens e tamanho de uma pasta pelo que o Index já tem salvo (sem consultar o armazenamento nem o
+     * Drive): itens diretos visíveis e a soma dos arquivos das subpastas já listadas. Fora da main thread.
+     */
+    private fun dirStats(item: FileItem): FileAdapter.DirStats? {
+        val r = root ?: return null
+        val app = context?.applicationContext ?: return null
+        val hidden = prefs.showHidden
+        val v = vault
+        if (v != null) {
+            val kids = VaultIndex.read(app, v, item.id) ?: return FileAdapter.DirStats(-1, -1)
+            val n = kids.count { (hidden || !it.name.startsWith('.')) && !(it.isDir && Vault.isHidden(app, r.id, it.id)) }
+            val bytes = VaultIndex.filesUnder(app, v, item.id, skipHidden = !hidden).sumOf { it.size.coerceAtLeast(0) }
+            return FileAdapter.DirStats(n, bytes)
+        }
+        val cache = ListingCache(app)
+        val kids = cache.read(r.id, item.id) ?: return FileAdapter.DirStats(-1, -1)
+        val n = kids.count { (hidden || !it.name.startsWith('.')) && !(it.isDir && Vault.isHidden(app, r.id, it.id)) }
+        return FileAdapter.DirStats(n, cache.bytesUnder(r.id, item.id, !hidden) { Vault.isHidden(app, r.id, it) })
+    }
+
     /** Reordena em memória com a ordenação atual. Não invalida a revalidação em curso. */
     private fun resort(items: List<FileItem>) {
         val s = shownSpec ?: return
@@ -802,8 +897,9 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         // Documentos (PDF, Office, LibreOffice, textos): leitor do app, em janela própria.
         if (prefs.internalDocs && app.index.files.ui.doc.DocViewerFragment.canOpen(item)) {
             val src = source
+            val parent = if (root?.isRecent == true) item.parentId.ifEmpty { null } else ids.lastOrNull()
             app.index.files.ui.ModuleWindow.start(requireActivity(), app.index.files.ui.doc.DocActivity::class.java, vault != null) { a ->
-                app.index.files.ui.doc.DocViewerFragment.open(a, item, src)
+                app.index.files.ui.doc.DocViewerFragment.open(a, item, src, parent)
             }
             return
         }
@@ -907,8 +1003,15 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                     edit && root?.isRecent != true && sel.singleOrNull()?.kind == FileItem.KIND_VIDEO
                 menu.findItem(R.id.sel_share)?.isVisible = sel.isNotEmpty() && sel.none { it.isDir }
                 menu.findItem(R.id.sel_rename)?.isVisible = edit && selected.size == 1
-                menu.findItem(R.id.sel_copy)?.isVisible = edit && any
-                menu.findItem(R.id.sel_move)?.isVisible = edit && any
+                // No sorteio: "Copiar para…/Mover para…" (itens de subpastas, destino no seletor).
+                menu.findItem(R.id.sel_copy)?.apply {
+                    isVisible = (edit || randomActive) && root?.isRecent != true && any
+                    setTitle(if (randomActive) R.string.copy_to else R.string.copy)
+                }
+                menu.findItem(R.id.sel_move)?.apply {
+                    isVisible = (edit || randomActive) && root?.isRecent != true && any
+                    setTitle(if (randomActive) R.string.move_to else R.string.move)
+                }
                 // Excluir vale também no sorteio (itens de subpastas: cada um na pasta dele).
                 menu.findItem(R.id.sel_delete)?.isVisible = (edit || randomActive) && root?.isRecent != true && any
                 // Proteger: uma pasta só, fora de pasta protegida.
@@ -917,7 +1020,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 val music = vault == null && prefs.internalAudio && sel.isNotEmpty() && sel.all { it.inAudioPlayer }
                 menu.findItem(R.id.sel_playlist)?.isVisible = music
                 menu.findItem(R.id.sel_enqueue)?.isVisible = music
-                val drive = vault == null && !randomActive && root?.isDrive == true && root?.isDriveRecent != true &&
+                val drive = !randomActive && root?.isDrive == true && root?.isDriveRecent != true &&
                     sel.isNotEmpty() && sel.any { it.isDir || !app.index.files.data.drive.DriveSource.isGoogleDoc(it) }
                 menu.findItem(R.id.sel_offline)?.apply {
                     isVisible = drive
@@ -928,7 +1031,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             // Na seleção sorteada não há edição (os itens podem vir de subpastas).
             // Recentes é uma lista virtual: nada entra nela, e ela não está no índice (busca, sorteio, pré-carga).
             val recent = root?.isRecent == true
-            for (id in intArrayOf(R.id.action_add_menu, R.id.action_new_folder, R.id.action_upload, R.id.action_scan)) {
+            for (id in intArrayOf(R.id.action_add_menu, R.id.action_new_folder, R.id.action_new_text, R.id.action_new_md, R.id.action_upload, R.id.action_scan)) {
                 menu.findItem(id)?.isVisible = !randomActive && !recent
             }
             for (id in intArrayOf(R.id.action_search, R.id.action_random, R.id.action_preload)) {
@@ -960,7 +1063,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 )?.isChecked = true
             }
             menu.findItem(R.id.action_set_start)?.isVisible = vault == null && !randomActive
-            val driveFolder = vault == null && !randomActive && root?.isDrive == true && root?.isDriveRecent != true && ids.isNotEmpty()
+            val driveFolder = !randomActive && root?.isDrive == true && root?.isDriveRecent != true && ids.isNotEmpty()
             val here = driveFolder && offline.isPinned(requireContext(), ids.last())
             val covered = driveFolder && offline.isMarked(requireContext(), ids.last())
             menu.findItem(R.id.action_offline_folder)?.apply {
@@ -968,7 +1071,8 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 isVisible = driveFolder && (here || !covered)
                 setTitle(if (here) R.string.offline_remove_folder else R.string.offline_keep_folder)
             }
-            menu.findItem(R.id.action_offline_where)?.isVisible = here
+            // Pasta bloqueada: a cópia fica sempre na pasta privada do Index.
+            menu.findItem(R.id.action_offline_where)?.isVisible = here && vault == null
             menu.findItem(R.id.action_offline_sync)?.isVisible = driveFolder && covered && !offline.status.running
             // Músicas da pasta (dentro de "Mais opções").
             val music = vault == null && !randomActive && prefs.internalAudio
@@ -992,6 +1096,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
             menu.findItem(R.id.sort_desc).isChecked = !s.asc
             menu.findItem(R.id.sort_dirs_first).isChecked = s.dirsFirst
             menu.findItem(R.id.sort_reset).isVisible = customSpec
+            menu.findItem(R.id.action_filter_type)?.isVisible = !randomActive && root?.isRecent != true
         }
 
         override fun onMenuItemSelected(item: MenuItem): Boolean {
@@ -1001,11 +1106,13 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 R.id.sel_find_subs -> findSubsSelected()
                 R.id.sel_share -> shareSelected()
                 R.id.sel_rename -> renameSelected()
-                R.id.sel_copy -> clipSelected(move = false)
-                R.id.sel_move -> clipSelected(move = true)
+                R.id.sel_copy -> if (randomActive) transferFromRandom(move = false) else clipSelected(move = false)
+                R.id.sel_move -> if (randomActive) transferFromRandom(move = true) else clipSelected(move = true)
                 R.id.sel_delete -> deleteSelected()
                 R.id.sel_all -> selectAll()
                 R.id.action_new_folder -> newFolder()
+                R.id.action_new_text -> newTextFile(md = false)
+                R.id.action_new_md -> newTextFile(md = true)
                 R.id.action_upload -> withWrite { AppLock.beginOwnFlow(); uploadPicker.launch(arrayOf("*/*")) }
                 R.id.action_scan -> startScan()
                 R.id.action_select -> startSelection(null)
@@ -1037,10 +1144,12 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
                 R.id.action_music_home -> (activity as? MainActivity)?.openMusicHome()
                 R.id.action_search -> openSearch()
                 R.id.action_set_start -> setAsStart()
-                R.id.sort_name -> setSpec(cur.copy(by = SortSpec.NAME))
+                // Data: mais recentes primeiro; nome e tipo: A→Z; tamanho mantém a direção.
+                R.id.sort_name -> setSpec(cur.copy(by = SortSpec.NAME, asc = true))
                 R.id.sort_size -> setSpec(cur.copy(by = SortSpec.SIZE))
-                R.id.sort_type -> setSpec(cur.copy(by = SortSpec.TYPE))
-                R.id.sort_date -> setSpec(cur.copy(by = SortSpec.DATE))
+                R.id.sort_type -> setSpec(cur.copy(by = SortSpec.TYPE, asc = true))
+                R.id.sort_date -> setSpec(cur.copy(by = SortSpec.DATE, asc = false))
+                R.id.action_filter_type -> chooseTypeFilter()
                 R.id.sort_desc -> setSpec(cur.copy(asc = !cur.asc))
                 R.id.sort_dirs_first -> setSpec(cur.copy(dirsFirst = !cur.dirsFirst))
                 R.id.sort_reset -> setSpec(null)
@@ -1459,15 +1568,16 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         val remove = items.all { offline.isMarked(appCtx, it.id) }
         val parent = ids.last()
         val path = names.drop(1).joinToString("/")
-        // Uma pasta só: pergunta onde guardar (privada ou pública).
-        if (!remove && items.size == 1 && items[0].isDir) {
+        val locked = vault?.id.orEmpty()
+        // Uma pasta só: pergunta onde guardar (privada ou pública). Pasta bloqueada: sempre a privada.
+        if (!remove && items.size == 1 && items[0].isDir && locked.isEmpty()) {
             OfflineDest.choose(requireActivity(), null) { mode, dest, upload ->
                 Bg.run({ offline.pin(appCtx, r.id, parent, path, items, mode, dest, upload) }) { offlineStarted(appCtx) }
             }
             return
         }
         Bg.run({
-            if (remove) offline.unpin(appCtx, items.map { it.id }) else offline.pin(appCtx, r.id, parent, path, items).let { -1 }
+            if (remove) offline.unpin(appCtx, items.map { it.id }) else offline.pin(appCtx, r.id, parent, path, items, vault = locked).let { -1 }
         }) { res ->
             val n = res.getOrNull() ?: return@run
             if (remove) {
@@ -1494,16 +1604,20 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         val parentId = if (ids.size > 1) ids[ids.size - 2] else ""
         val parentPath = names.drop(1).dropLast(1).joinToString("/")
         val isRoot = ids.size == 1
-        OfflineDest.choose(requireActivity(), null) { mode, dest, upload ->
+        val locked = vault?.id.orEmpty()
+        val go = { mode: Int, dest: String, upload: Boolean ->
             Bg.run({
                 if (isRoot) {
-                    offline.pinRoot(appCtx, r.id, id, name, mode, dest, upload)
+                    offline.pinRoot(appCtx, r.id, id, name, mode, dest, upload, locked)
                 } else {
                     val folder = FileItem(id, name, "", 0, 0, true)
-                    offline.pin(appCtx, r.id, parentId, parentPath, listOf(folder), mode, dest, upload)
+                    offline.pin(appCtx, r.id, parentId, parentPath, listOf(folder), mode, dest, upload, locked)
                 }
             }) { offlineStarted(appCtx) }
         }
+        // Pasta bloqueada: sem perguntar, na pasta privada (a pública ficaria à vista de outros apps).
+        if (locked.isNotEmpty()) go(offline.MODE_PRIVATE, "", false)
+        else OfflineDest.choose(requireActivity(), null) { mode, dest, upload -> go(mode, dest, upload) }
     }
 
     private fun offlineStarted(appCtx: android.content.Context) {
@@ -1560,6 +1674,37 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         OpRunner.askName(main, R.string.new_folder, getString(R.string.new_folder), isFile = false) { name ->
             val at = here() ?: return@askName
             runOp(R.string.op_creating) { it.createFolder(at, name) }
+        }
+    }
+
+    /** Arquivo .txt ou .md vazio nesta pasta, aberto direto no editor de texto. */
+    private fun newTextFile(md: Boolean) = withWrite {
+        val main = activity as MainActivity
+        val ext = if (md) "md" else "txt"
+        val initial = getString(if (md) R.string.new_md_name else R.string.new_text_name) + "." + ext
+        OpRunner.askName(main, if (md) R.string.new_md_file else R.string.new_text_file, initial, isFile = true) { typed ->
+            val at = here() ?: return@askName
+            // Sem extensão de texto conhecida: põe a escolhida.
+            val known = typed.substringAfterLast('.', "").lowercase().let { it == "txt" || it == "md" || it == "markdown" || it == "text" }
+            val name = if (known) typed else "$typed.$ext"
+            val mime = if (name.endsWith(".md", true) || name.endsWith(".markdown", true)) "text/markdown" else "text/plain"
+            var created: FileItem? = null
+            endSelection()
+            OpRunner.run(main, R.string.op_creating_file, { ops -> ops.createFile(at, name, mime).also { created = ops.lastCreated } }) { r ->
+                if (view != null) {
+                    load(lm.onSaveInstanceState())
+                    updatePasteBar()
+                }
+                val item = created ?: return@run
+                if (r.failed > 0 || r.cancelled) return@run
+                item.rootId = at.root.id
+                item.parentId = at.folderId
+                val src = at.src
+                val folder = at.folderId
+                app.index.files.ui.ModuleWindow.start(main, app.index.files.ui.doc.DocActivity::class.java, vault != null) { a ->
+                    app.index.files.ui.doc.DocViewerFragment.open(a, item, src, folder, edit = true)
+                }
+            }
         }
     }
 
@@ -1664,6 +1809,29 @@ class BrowserFragment : Fragment(R.layout.fragment_browser), MainActivity.KeyTar
         ScatterDelete.confirm(activity as MainActivity, items, vault) { gone ->
             if (view == null || !randomActive) return@confirm
             val keep = { it: FileItem -> ScatterDelete.key(it) !in gone && !(it.parentId.isEmpty() && "${r.id}:${it.id}" in gone) }
+            randomPool = randomPool.filter(keep)
+            randomFull = randomFull.filter(keep)
+            showRandom(randomShown.filter(keep))
+        }
+    }
+
+    /** Sorteio: copiar/mover para outra pasta; os movidos saem da tela. */
+    private fun transferFromRandom(move: Boolean) {
+        val r = root ?: return
+        val items = selectedItems()
+        if (items.isEmpty()) return
+        val parentPath = names.drop(1).joinToString("/")
+        for (it in items) if (it.parentId.isEmpty()) {
+            // Da própria pasta (a listagem não traz a pasta de cada item).
+            it.rootId = r.id
+            it.parentId = ids.last()
+            it.parentPath = parentPath
+        }
+        ScatterTransfer.start(activity as MainActivity, items, move, vault) { gone ->
+            if (view == null || !randomActive) return@start
+            endSelection()
+            if (gone.isEmpty()) return@start
+            val keep = { it: FileItem -> ScatterDelete.key(it) !in gone }
             randomPool = randomPool.filter(keep)
             randomFull = randomFull.filter(keep)
             showRandom(randomShown.filter(keep))

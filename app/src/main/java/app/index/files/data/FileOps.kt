@@ -62,10 +62,26 @@ class FileOps(ctx: Context, private val listener: Listener) {
 
     // ---- Operações ----
 
+    /** Pasta criada pelo último [createFolder] (o seletor de destino entra nela). */
+    var lastCreated: FileItem? = null
+        private set
+
     fun createFolder(at: Loc, name: String): Result = op {
         listener.onProgress(name, 0, 1, 0, 0)
         try {
-            at.src.createFolder(at.folderId, uniqueName(existing(at), name))
+            lastCreated = at.src.createFolder(at.folderId, uniqueName(existing(at), name))
+            done++
+        } catch (e: Exception) {
+            fail(e)
+        }
+        relist(at)
+    }
+
+    /** Arquivo vazio novo (editor de texto); fica em [lastCreated]. */
+    fun createFile(at: Loc, name: String, mime: String): Result = op {
+        listener.onProgress(name, 0, 1, 0, 0)
+        try {
+            lastCreated = at.src.write(at.folderId, uniqueName(existing(at), name), mime, 0, java.io.ByteArrayInputStream(ByteArray(0)), cancelled::get) {}
             done++
         } catch (e: Exception) {
             fail(e)
@@ -122,6 +138,9 @@ class FileOps(ctx: Context, private val listener: Listener) {
      */
     /** Itens apagados de fato por [deleteScattered] ("raiz:id"), para a tela tirar só esses. */
     val deleted: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+    /** Movidos de fato por [transfer] ("rootId:id" da origem). */
+    val moved: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
     fun deleteScattered(groups: List<Pair<Loc, List<FileItem>>>): Result = op {
         val total = groups.sumOf { it.second.size }
@@ -182,9 +201,11 @@ class FileOps(ctx: Context, private val listener: Listener) {
                             Protection.onFolderDeleted(app, from.root.id, item)
                         }
                     }
-                    // Drive mantém o id ao mover: as thumbs continuam valendo.
-                    if (move) forgetTree(from, item, thumbsToo = result.id != item.id)
+                    // Drive mantém o id ao mover: as thumbs continuam valendo (menos ao entrar ou
+                    // sair de pasta bloqueada: lá elas ficam cifradas, separadas do cache comum).
+                    if (move) forgetTree(from, item, thumbsToo = result.id != item.id || from.vault?.id != to.vault?.id)
                     if (result.isDir) indexSubtree(to, result)
+                    if (move) moved.add("${from.root.id}:${item.id}")
                     done++
                 } catch (e: Exception) {
                     fail(e)

@@ -216,6 +216,8 @@ class OtherAppsFragment : Fragment() {
             })
             row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
+        // Créditos também aqui: é a página de configurações dos editores (sem configurações próprias).
+        list.addView(AboutCredits.section(ctx))
     }
 
     private fun openSettings(id: String) {

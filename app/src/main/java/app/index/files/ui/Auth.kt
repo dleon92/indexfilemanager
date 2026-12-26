@@ -30,7 +30,7 @@ import app.index.files.security.Secret
  *
  * Criado como propriedade da Activity (registra o launcher da tela do Keyguard).
  */
-class Auth(private val activity: MainActivity) {
+class Auth(private val activity: androidx.appcompat.app.AppCompatActivity) {
 
     private var keyguardResult: ((Boolean) -> Unit)? = null
     private val keyguardLauncher =

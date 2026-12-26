@@ -59,8 +59,21 @@ object DriveAuth {
             Log.w(TAG, "authorize falhou", e.cause)
             throw IOException("autorização falhou", e.cause)
         }
-        if (res.hasResolution()) throw AuthRequired()
+        if (res.hasResolution() || res.accessToken == null) {
+            // Sem internet o Google responde como se a conta precisasse ser conectada de novo:
+            // aí é falta de rede (a tela mostra "sem conexão" e "tentar de novo"), não da conta.
+            if (!hasInternet(ctx)) throw IOException("sem internet")
+            throw AuthRequired()
+        }
         return store(res) ?: throw AuthRequired()
+    }
+
+    /** Alguma rede com internet confirmada pelo Android (Wi-Fi sem internet não conta). */
+    private fun hasInternet(ctx: Context): Boolean {
+        val cm = ctx.applicationContext.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
     @Synchronized

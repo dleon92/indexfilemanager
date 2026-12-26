@@ -37,3 +37,6 @@
 -keep class androidx.media3.effect.SingleInputVideoGraph$Factory {
     <init>(androidx.media3.common.VideoFrameProcessor$Factory);
 }
+
+# Projetar na TV: o Google Cast instancia as opções pelo nome escrito no manifesto (meta-data).
+-keep class app.index.files.ui.video.cast.CastOptionsProvider { <init>(); }

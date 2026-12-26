@@ -65,6 +65,9 @@ class FineSeekBar @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? =
     private val right get() = width - pad
     private val span get() = max(1f, right - left)
 
+    /** Posição x da bolinha (para o balão da miniatura acompanhar). */
+    fun thumbX(): Float = xOf(position)
+
     private fun xOf(ms: Long) = if (duration <= 0) left else left + span * (ms.toFloat() / duration)
 
     override fun onDraw(c: Canvas) {

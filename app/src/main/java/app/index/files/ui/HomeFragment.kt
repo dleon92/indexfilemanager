@@ -80,32 +80,16 @@ class HomeFragment : Fragment(R.layout.fragment_list) {
         stats.showVault = false // saiu do app ou da tela: o atalho some de novo
     }
 
-    // Gesto secreto: 3 arrastos rápidos para cima em ~3 s revelam o cartão "Pastas bloqueadas".
-    private var swipes = 0
-    private var firstSwipeAt = 0L
-
+    // Gesto secreto: 3 arrastos para cima seguidos revelam o cartão "Pastas bloqueadas".
     private fun secretSwipe(list: RecyclerView) {
-        val minV = android.view.ViewConfiguration.get(requireContext()).scaledMinimumFlingVelocity * 3
-        val detector = android.view.GestureDetector(requireContext(), object : android.view.GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
-                if (vy > -minV || kotlin.math.abs(vy) < kotlin.math.abs(vx) * 2) return false
-                val now = android.os.SystemClock.uptimeMillis()
-                if (swipes == 0 || now - firstSwipeAt > 3000) {
-                    swipes = 0
-                    firstSwipeAt = now
-                }
-                if (++swipes >= 3) {
-                    swipes = 0
-                    stats.showVault = true
-                    list.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-                    list.post { list.smoothScrollToPosition(0) }
-                }
-                return false
-            }
-        })
+        val s = SecretSwipe(requireContext()) {
+            stats.showVault = true
+            list.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
+            list.post { list.smoothScrollToPosition(0) }
+        }
         list.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
             override fun onInterceptTouchEvent(rv: RecyclerView, e: android.view.MotionEvent): Boolean {
-                detector.onTouchEvent(e)
+                s.feed(e)
                 return false
             }
         })
